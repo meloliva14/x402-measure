@@ -60,6 +60,7 @@ SNAPSHOTS = HERE / "snapshots"
 PUBKEY = HERE / "index-pubkey.json"
 
 SCHEMA = "x402-measure/monthly-report/1"
+LISTINGS_IN_PINNED_READ = 14365    # rows in the complete 2026-07-26 Bazaar read the pinned list came from
 COHORT_DAY = "2026-08-19"          # survival.py's cohort, quoted from the 2026-12 issue on
 FIRST_ISSUE = "2026-11"            # issue numbers count from here, so issue N is derivable
 GATED = ("OK", "WARN", "V1", "NON_EVM", "BLOCKED")
@@ -343,6 +344,13 @@ def render(F: dict) -> str:
         "- Hosts outside the pinned list. Hosts that joined the Bazaar after the list was pinned are not in "
         "this census, so started counts only hosts already on it.",
         "- Intent. A host that stopped serving a challenge at its pinned URL may be charging somewhere else.",
+        # Added for the 2026-12 issue on, so the 2026-11 issue still rebuilds byte for byte.
+        *([f"- x402 as a whole. The {n(F['population']['hosts'])} hosts are every host in one full read of "
+           f"the Bazaar listing on {F['population']['collected_on']} "
+           f"({n(F['population']['listings_in_that_read'])} listings, the total it reported that day), "
+           "not a sample of the sellers listed today. These figures describe those hosts and are not "
+           "estimates for x402 in general."]
+          if F["issue"] >= "2026-12" else []),
         "",
         "Method and data: meloliva14/x402-measure",
         "",
@@ -498,6 +506,12 @@ def main(argv=None) -> int:
     }
 
     if issue >= "2026-12":
+        # How the pinned list was read, for the "x402 as a whole" limit. The sweep that produced it
+        # reached the registry's reported total (FINDINGS.md: "Snapshot of 2026-07-26, complete
+        # sweep (14,365 of 14,365 listings)"). Recorded here so the prose number has a JSON source.
+        F["population"]["listings_in_that_read"] = LISTINGS_IN_PINNED_READ
+        F["population"]["listings_in_that_read_source"] = ("FINDINGS.md: snapshot of 2026-07-26, complete "
+                                                           "sweep, registry-reported total reached")
         # the survival study's cohort (survival.COHORT_DAY), read from its own signed file
         c0 = verified(COHORT_DAY, snaps, pub_hex)
         if c0["manifest"].get("target_list_sha256") not in lists:
