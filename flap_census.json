@@ -2,15 +2,15 @@
   "schema": "x402-measure/flap-census/1",
   "series": {
     "first": "2026-08-08",
-    "last": "2026-12-10",
-    "days": 125
+    "last": "2026-12-11",
+    "days": 126
   },
   "definition": "host reads UNREACHABLE on day D and the same non-UNREACHABLE verdict on D-1 and D+1; each such flap mints two transitions that are not state changes, one in each adjacent window",
   "cause_is_not_determined": "the pattern is equally consistent with a transient prober failure and with the host being down only at the probe instant; the transition is unreal under either reading",
   "is_a_lower_bound": "gaps two or more days wide, flaps on the first or last day, and flaps straddling a real state change are all undetected",
-  "flap_events": 167,
+  "flap_events": 182,
   "distinct_hosts": 100,
-  "false_transitions_minted": 334,
+  "false_transitions_minted": 364,
   "worst_day": {
     "date": "2026-08-10",
     "events": 23
@@ -880,8 +880,15 @@
     {
       "window": "2026-12-09->2026-12-10",
       "raw": 25,
-      "from_detected_flap": 0,
+      "from_detected_flap": 15,
       "involving_unreachable": 18,
+      "excluding_unreachable": 7
+    },
+    {
+      "window": "2026-12-10->2026-12-11",
+      "raw": 22,
+      "from_detected_flap": 15,
+      "involving_unreachable": 15,
       "excluding_unreachable": 7
     }
   ],
@@ -2054,6 +2061,111 @@
       "verdict": "OK",
       "window_in": "2026-12-02->2026-12-03",
       "window_out": "2026-12-03->2026-12-04"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "ads.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "api.clawinabox.xyz",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "api.sumvid.app",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "api.wallettriage.com",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "crypto.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "edgar.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "evm-gas.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "gas.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "news.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "reddit.apitoll.cloud",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "srv1334799.hstgr.cloud",
+      "verdict": "NO_402",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "store.cryptotradecalc.com",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "vibesprings.net",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "x402.devvizion.com",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
+    },
+    {
+      "date": "2026-12-10",
+      "host": "x402toll.com",
+      "verdict": "OK",
+      "window_in": "2026-12-09->2026-12-10",
+      "window_out": "2026-12-10->2026-12-11"
     }
   ]
 }
