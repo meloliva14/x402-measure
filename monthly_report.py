@@ -330,7 +330,7 @@ def render(F: dict) -> str:
         f"a signature document: {n(F['manifest_signatures']['window_max'])} on every day of the month, and "
         f"{n(F['manifest_signatures']['prior_window_max'])} in the month before.",
         "",
-        *([f"9. **Still selling from the August cohort: {n(F['cohort']['still_gated'])} of "
+        *([f"9. **August cohort still payment-gated: {n(F['cohort']['still_gated'])} of "
            f"{n(F['cohort']['hosts'])} hosts** that were payment-gated on {F['cohort']['day']} were "
            f"payment-gated on {c['date']} ({F['cohort']['still_gated_pct']}%). The survival study "
            f"(survival.py) follows this cohort day by day, by host and by operator.", ""]
