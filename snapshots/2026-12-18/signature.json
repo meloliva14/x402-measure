@@ -1,0 +1,12 @@
+{
+ "schema": "verity-index-signature/1",
+ "signs": "observation.json",
+ "payload_sha256": "f14459c9050ae618889a53eee53f66ca4594d3261e4c45d6e84446d186fc81b5",
+ "payload_bytes": 711966,
+ "algorithm": "Ed25519",
+ "key_id": "ed25519:5d99c600ea396f4e",
+ "public_key_hex": "a1abd423f60c2158e824f3c64254854af942c09f310131267c20226e2541c90d",
+ "signature_hex": "5154d549e7bf66e72869111c6311e0258442794449787cbec897d029738c85a629fad48de85a90c3d431b90e47ceb027edef4c8f3e2b39a8769d0014488e9a00",
+ "signed_at_utc": "2026-12-18T10:39:17.249035+00:00",
+ "verify": "python verify_snapshot.py 2026-12-18"
+}
