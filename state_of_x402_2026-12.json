@@ -1,0 +1,918 @@
+{
+ "schema": "x402-measure/monthly-report/1",
+ "issue": "2026-12",
+ "issue_number": 2,
+ "window": {
+  "start": "2026-11-17",
+  "end": "2026-12-16",
+  "days": 30
+ },
+ "prior_window": {
+  "start": "2026-10-17",
+  "end": "2026-11-16",
+  "days": 31
+ },
+ "baseline_for_prior_churn": {
+  "start": "2026-09-17",
+  "end": "2026-10-16",
+  "days": 30
+ },
+ "population": {
+  "hosts": 1521,
+  "source": "CDP Bazaar discovery listings, deduplicated to one probe URL per host",
+  "collected_on": "2026-07-26",
+  "target_list_sha256": "b449e0099bec6702bafe4f9b5346c46425ed72d7fddc951a4432c9a8ede2150f",
+  "vantage": [
+   "ci-runner"
+  ],
+  "listings_in_that_read": 14365,
+  "listings_in_that_read_source": "FINDINGS.md: snapshot of 2026-07-26, complete sweep, registry-reported total reached"
+ },
+ "verification": {
+  "days_verified": 91,
+  "public_key_hex": "a1abd423f60c2158e824f3c64254854af942c09f310131267c20226e2541c90d",
+  "rule": "sha256 of observation.json equals the signed payload_sha256; the signing key equals index-pubkey.json; the Ed25519 signature verifies over those bytes; the file's date and row count match"
+ },
+ "classifier": {
+  "window_method_sha256": [
+   "2e9374647d59855e98fcc7d7cffd794c8151f447f18f852696c7b30401c2f504"
+  ],
+  "prior_window_method_sha256": [
+   "2e9374647d59855e98fcc7d7cffd794c8151f447f18f852696c7b30401c2f504"
+  ],
+  "baseline_method_sha256": [
+   "2e9374647d59855e98fcc7d7cffd794c8151f447f18f852696c7b30401c2f504"
+  ],
+  "baseline_method_versions": 1,
+  "identical_across_window_and_prior": true
+ },
+ "definitions": {
+  "payment_gated": "verdict in OK, WARN, V1, NON_EVM, BLOCKED on the day",
+  "signable": "verdict OK: a stock @x402/evm 2.x buyer can construct a payment from the challenge",
+  "blocked": "verdict BLOCKED: a v2 challenge a stock v2 client cannot sign",
+  "v1_only": "verdict V1: a v1 challenge in the body, unreadable to a v2 client",
+  "both_dialects": "verdict OK and v1 verdict V1_OK (x402-fetch 1.2.0 reads the body as well)",
+  "stopped": "served a payment-gated verdict on at least one day of the prior window and on no day of the window",
+  "stopped_answered_without_challenge": "of those, NO_402 with an HTTP status other than 429 or 5xx on at least one day of the window",
+  "stopped_no_usable_answer": "of those, every day of the window UNREACHABLE, 5xx or 429",
+  "started": "payment-gated on at least one day of the window and on no day of the prior window",
+  "price": "accepts[0].amount from an OK row's note, in atomic units of accepts[0].asset",
+  "more_than_one_price": "signable on at least two days of the window with one asset, and more than one amount among those days",
+  "median_price_base_usdc": "median accepts[0].amount over OK rows whose asset is 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, divided by 10^6",
+  "signable_by_asset": "OK rows by accepts[0].asset: base_usdc 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, base_sepolia_usdc 0x036CbD53842c5426634e7929541eC2318f3dCF7e, case-insensitive",
+  "manifest_answered_2xx": "signed_manifests.checked minus its unreachable and refused verdicts: a success status at /.well-known/x402, not a validated manifest",
+  "manifest_carrying_a_signature": "signed_manifests.carrying_a_signature"
+ },
+ "state": {
+  "window_end": {
+   "date": "2026-12-16",
+   "hosts_observed": 1521,
+   "answered": 1332,
+   "verdicts": {
+    "BLOCKED": 16,
+    "NON_EVM": 14,
+    "NO_402": 329,
+    "OK": 902,
+    "UNREACHABLE": 189,
+    "V1": 71
+   },
+   "payment_gated": 1003,
+   "signable": 902,
+   "signable_share_pct": 89.9,
+   "blocked": 16,
+   "signable_with_caveats": 0,
+   "v1_only": 71,
+   "both_dialects": 224,
+   "ok_rows_without_price_note": 0,
+   "signable_by_asset": {
+    "base_usdc": 886,
+    "base_sepolia_usdc": 14,
+    "other": 2
+   },
+   "other_assets": {
+    "0x779ded0c9e1022225f8e0630b35a9b54be713736": 2
+   },
+   "median_price_base_usdc": {
+    "hosts": 886,
+    "atomic": 20000.0,
+    "usdc": "0.02"
+   },
+   "manifest_population": 972,
+   "manifest_status": "ok",
+   "manifest_answered_2xx": 680,
+   "manifest_carrying_a_signature": 0
+  },
+  "prior_window_end": {
+   "date": "2026-11-16",
+   "hosts_observed": 1521,
+   "answered": 1350,
+   "verdicts": {
+    "BLOCKED": 11,
+    "NON_EVM": 15,
+    "NO_402": 299,
+    "OK": 950,
+    "UNREACHABLE": 171,
+    "V1": 75
+   },
+   "payment_gated": 1051,
+   "signable": 950,
+   "signable_share_pct": 90.4,
+   "blocked": 11,
+   "signable_with_caveats": 0,
+   "v1_only": 75,
+   "both_dialects": 231,
+   "ok_rows_without_price_note": 0,
+   "signable_by_asset": {
+    "base_usdc": 934,
+    "base_sepolia_usdc": 14,
+    "other": 2
+   },
+   "other_assets": {
+    "0x779ded0c9e1022225f8e0630b35a9b54be713736": 2
+   },
+   "median_price_base_usdc": {
+    "hosts": 934,
+    "atomic": 20000.0,
+    "usdc": "0.02"
+   },
+   "manifest_population": 972,
+   "manifest_status": "ok",
+   "manifest_answered_2xx": 712,
+   "manifest_carrying_a_signature": 0
+  }
+ },
+ "stopped_or_started": {
+  "window": {
+   "served_a_challenge_in_prior_window": 1168,
+   "served_a_challenge_in_window": 1046,
+   "stopped": 127,
+   "stopped_answered_without_challenge": 100,
+   "stopped_no_usable_answer": 27,
+   "started": 5,
+   "stopped_hosts": [
+    "aegis-ai.xyz",
+    "aeml-x402.zeabur.app",
+    "agent-a2a-payment-mk77y.ondigitalocean.app",
+    "agent-inbound-content-bpyht.ondigitalocean.app",
+    "agent-outbound-action-ljoeb.ondigitalocean.app",
+    "agent-proxy.alchemy.com",
+    "agent-secret-leak-lrbu6.ondigitalocean.app",
+    "agentaegis-mcp-production.up.railway.app",
+    "agentcard.hergertsynthora.com",
+    "agents.allium.so",
+    "agents.driftflight.com",
+    "agents.sayerandstone.com",
+    "agents.withzero.xyz",
+    "agents.x402stock.xyz",
+    "amlscreen.hergertsynthora.com",
+    "anicca-x402-discovery-production.up.railway.app",
+    "api-dev.agents.skillfulai.io",
+    "api.agentwonderland.com",
+    "api.aitrailblazer.net",
+    "api.freaks.one",
+    "api.invoket.com",
+    "api.mintverdict.com",
+    "api.sygnliq.com",
+    "api.syndicatelinks.co",
+    "apify-api-git-br-apify-typed-input-schemas-merit-systems.vercel.app",
+    "apify-api-git-br-better-actor-pay-merit-systems.vercel.app",
+    "apiwitchcraft.duckdns.org",
+    "assay.nominal-labs.com",
+    "attester.dev",
+    "businessrisk.hergertsynthora.com",
+    "compliance-verifier-agent-6fe6y.ondigitalocean.app",
+    "contractwatch.hergertsynthora.com",
+    "deepseek.x402.press",
+    "deliver.hergertsynthora.com",
+    "dex-pair-price.hergertsynthora.com",
+    "epsteinisland.club",
+    "fear-greed.hergertsynthora.com",
+    "finance.toon.haus",
+    "finance.toonhaus.dev",
+    "fortune.fulinlabs.com",
+    "funding-rates.hergertsynthora.com",
+    "govfiles-api-git-govfiles-api-x402-merit-systems.vercel.app",
+    "govfiles-api-git-mason-router-update-merit-systems.vercel.app",
+    "hars.cryptotavern.xyz",
+    "ibancheck.hergertsynthora.com",
+    "inference.hergertsynthora.com",
+    "intel.twzrd.xyz",
+    "kari.mayim-mayim.com",
+    "kenoodl.com",
+    "liqrisk.hergertsynthora.com",
+    "logigrain.net",
+    "mcpscan.hergertsynthora.com",
+    "mtasts.hergertsynthora.com",
+    "openinterest.hergertsynthora.com",
+    "paddock.finance",
+    "persona-mcp-server.onrender.com",
+    "project-formatter-production.up.railway.app",
+    "projectx402-production.up.railway.app",
+    "quokkapix.com",
+    "quotesheet.panmediatech.workers.dev",
+    "recoup-qgrbqflbo-recoupable-ad724970.vercel.app",
+    "regimeshift.xyz",
+    "regwatch.hergertsynthora.com",
+    "risk-graph-gx7v4.ondigitalocean.app",
+    "schemafetch.panmediatech.workers.dev",
+    "spendguard.panmediatech.workers.dev",
+    "stable-browser-git-ben-test-agentcash-rout-1850e3-merit-systems.vercel.app",
+    "stable-browser-git-shafu-stablebrowser-410-220925-merit-systems.vercel.app",
+    "stable-browser-git-shafu-stablebrowser-han-020dc6-merit-systems.vercel.app",
+    "stable-browser-git-stablebrowser-public-live-view-merit-systems.vercel.app",
+    "stable-domains-git-ben-upgrade-agentcash-r-bb6a65-merit-systems.vercel.app",
+    "stable-enrich-git-fix-stableenrich-exa-api-schema-merit-systems.vercel.app",
+    "stable-enrich-git-fix-stableenrich-exa-leg-547ea8-merit-systems.vercel.app",
+    "stable-enrich-git-mason-migrate-off-prices-map-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-fix-fullenrich-nbsp-enums-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-fullenrich-search-pricing-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-merchant-health-sc-efad26-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-pdl-not-found-200-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-pdl-people-enrich-25cca0-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stabledomains-pork-25b57c-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-compa-a1ba99-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-exa-b-f22424-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-fulle-a23f83-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-nearb-74cfdf-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-pdl-p-274589-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-peopl-60ba0c-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-peopl-a13b22-merit-systems.vercel.app",
+    "stable-enrich-git-shafu-stableenrich-valid-89fbcd-merit-systems.vercel.app",
+    "stable-jobs-git-ben-test-agentcash-router-pr-212-merit-systems.vercel.app",
+    "stable-jobs-git-ben-test-agentcash-router-pr-227-merit-systems.vercel.app",
+    "stable-jobs-git-ben-test-agentcash-router-pr-241-merit-systems.vercel.app",
+    "stable-jobs-git-fix-stablejobs-default-act-9e0365-merit-systems.vercel.app",
+    "stable-jobs-git-fix-stablejobs-default-recency-merit-systems.vercel.app",
+    "stable-jobs-git-fix-stablejobs-location-guidance-merit-systems.vercel.app",
+    "stable-jobs-git-fix-stablejobs-pricing-sch-7bfb9c-merit-systems.vercel.app",
+    "stable-media-git-ben-test-agentcash-router-pr-212-merit-systems.vercel.app",
+    "stable-media-git-ben-test-agentcash-router-pr-227-merit-systems.vercel.app",
+    "stable-media-git-ben-test-agentcash-router-pr-241-merit-systems.vercel.app",
+    "stable-media-git-ben-upgrade-agentcash-rou-02e093-merit-systems.vercel.app",
+    "stable-people-data-git-ben-test-agentcash-dfcfa3-merit-systems.vercel.app",
+    "stable-people-data-git-pdl-signoz-usage-alarms-merit-systems.vercel.app",
+    "stable-people-data-git-shafu-merchant-heal-bd8263-merit-systems.vercel.app",
+    "stable-people-data-git-shafu-pdl-api-settl-95fdf9-merit-systems.vercel.app",
+    "stable-social-5jshn0wk0-merit-systems.vercel.app",
+    "stable-studio-git-mason-migrate-off-prices-map-merit-systems.vercel.app",
+    "stable-supabase-git-ben-test-agentcash-rou-586785-merit-systems.vercel.app",
+    "stable-travel-git-migrate-stabletravel-router-140-merit-systems.vercel.app",
+    "stable-travel-hkd3tku0j-merit-systems.vercel.app",
+    "stable-upload-git-mason-1140-merit-systems.vercel.app",
+    "stablecoin-peg.hergertsynthora.com",
+    "storage.gedx402.com",
+    "tee.papers.tech",
+    "tokenrisk.hergertsynthora.com",
+    "translate.hergertsynthora.com",
+    "vape-x402.vapex402.workers.dev",
+    "vape.juxtaposition1.deno.net",
+    "verify.inferenceview.com",
+    "walletrep.hergertsynthora.com",
+    "web-production-2d1051.up.railway.app",
+    "web-production-78e17.up.railway.app",
+    "www.pontor.io",
+    "x402.911fund.io",
+    "x402.cloudpulsepoint.com",
+    "x402.miroshark.xyz",
+    "x402.shizu.me",
+    "x402.tradesnack.com",
+    "x402scan-git-router-117-merit-systems.vercel.app"
+   ],
+   "started_hosts": [
+    "agents.ai-rook.com",
+    "bittensorman.xyz",
+    "mcp.onchaindiligence.com",
+    "nolawealthfinancial.com",
+    "x402.servicesmax.xyz"
+   ]
+  },
+  "prior_window": {
+   "served_a_challenge_in_prior_window": 1315,
+   "served_a_challenge_in_window": 1168,
+   "stopped": 149,
+   "stopped_answered_without_challenge": 30,
+   "stopped_no_usable_answer": 119,
+   "started": 2,
+   "stopped_hosts": [
+    "2s-3cpr6qm6j-alleyford.vercel.app",
+    "2s-jwnd2jdga-alleyford.vercel.app",
+    "402utils.com",
+    "5.75.142.199.sslip.io",
+    "address-risk.hergertsynthora.com",
+    "agent-id-x402-production.up.railway.app",
+    "agentattest.hergertsynthora.com",
+    "agents.datalegion.ai",
+    "ai-summarizer.api.klymax402.com",
+    "aicomglobal.com",
+    "airdrop-checker.api.klymax402.com",
+    "api-production-54bd.up.railway.app",
+    "api.aiapi.ch",
+    "api.foreverbetter.xyz",
+    "api.gocreativeai.com",
+    "api.molty.cash",
+    "api.romny.dpdns.org",
+    "app.wellnizz.com",
+    "aviation.x402.press",
+    "barcode-generator.api.klymax402.com",
+    "base-block-metrics.hergertsynthora.com",
+    "base64-codec.api.klymax402.com",
+    "bazaar-gateway.vercel.app",
+    "biccheck.hergertsynthora.com",
+    "bittensorman.xyz",
+    "blockint.ai",
+    "bounty.btnomb.com",
+    "bridge-routes.api.klymax402.com",
+    "broker-sync-api-production.up.railway.app",
+    "cdo-staging.up.railway.app",
+    "chatrip.app",
+    "color-palette.api.klymax402.com",
+    "company-enrichment.api.klymax402.com",
+    "cron-parser.api.klymax402.com",
+    "crontab-generator.api.klymax402.com",
+    "crypto-news.api.klymax402.com",
+    "crypto-trending.hergertsynthora.com",
+    "csv-to-json.api.klymax402.com",
+    "currency-converter.api.klymax402.com",
+    "defi-yields.api.klymax402.com",
+    "defiverdict.hergertsynthora.com",
+    "demo.aiapi.ch",
+    "diff-checker.api.klymax402.com",
+    "dns-lookup.api.klymax402.com",
+    "domain-intelligence.api.klymax402.com",
+    "earth.x402.press",
+    "eleven.tokens.fun",
+    "email-deliverability.api.klymax402.com",
+    "email-finder.api.klymax402.com",
+    "enrich.gocreativeai.com",
+    "ens-resolver.api.klymax402.com",
+    "entertainment.x402.press",
+    "fact-checker.api.klymax402.com",
+    "funding-rates.api.klymax402.com",
+    "gas-estimator.api.klymax402.com",
+    "gasoracle.hergertsynthora.com",
+    "gateway.sanfoundation.com",
+    "gateway.stride20k.com",
+    "gblin-sentinel.vercel.app",
+    "gblin.digital",
+    "gdpr-scanner.api.klymax402.com",
+    "hash-generator.api.klymax402.com",
+    "hl-portfolio.api.klymax402.com",
+    "hl-vaults.api.klymax402.com",
+    "html-to-markdown.api.klymax402.com",
+    "http-headers.api.klymax402.com",
+    "hyperliquid-data.api.klymax402.com",
+    "hyperliquid-whales.api.klymax402.com",
+    "ics.hergertsynthora.com",
+    "image-resize.api.klymax402.com",
+    "ip-geolocation.api.klymax402.com",
+    "json-validator.api.klymax402.com",
+    "jtifhcvbgxqwlywugvjv.supabase.co",
+    "jupiter-quotes.api.klymax402.com",
+    "jwt-decoder.api.klymax402.com",
+    "keyword-research.api.klymax402.com",
+    "language-detector.api.klymax402.com",
+    "lei-lookup.hergertsynthora.com",
+    "liquidation-oracle.api.klymax402.com",
+    "lorem-ipsum.api.klymax402.com",
+    "marine.x402.press",
+    "markdown-renderer.api.klymax402.com",
+    "markdown-to-html.api.klymax402.com",
+    "mevdetector.hergertsynthora.com",
+    "music.x402.press",
+    "myagenticoverlord.com",
+    "nectar-tools.fly.dev",
+    "news.x402.press",
+    "nft-floor.api.klymax402.com",
+    "nft-metadata.api.klymax402.com",
+    "nolawealthfinancial.com",
+    "ocr-extract.api.klymax402.com",
+    "omnicall.gocreativeai.com",
+    "oracle.the-undesirables.com",
+    "orderbook-depth.api.klymax402.com",
+    "orderbook-liquidity.hergertsynthora.com",
+    "password-strength.api.klymax402.com",
+    "paygent.obsmetrics.com",
+    "person-enrichment.api.klymax402.com",
+    "phone-validation.api.klymax402.com",
+    "port-scanner.api.klymax402.com",
+    "presign.hergertsynthora.com",
+    "protocol-health-oracle-production.up.railway.app",
+    "quickpoll.x402.press",
+    "regex-generator.api.klymax402.com",
+    "research-report.api.klymax402.com",
+    "routingcheck.hergertsynthora.com",
+    "search.reversesandbox.com",
+    "second-opinion-production.up.railway.app",
+    "secondopinionx402.com",
+    "seo-analyzer.api.klymax402.com",
+    "slidingbox.ai",
+    "slug-generator.api.klymax402.com",
+    "sms-validator.api.klymax402.com",
+    "solana-pools.api.klymax402.com",
+    "space.x402.press",
+    "ssl-checker.api.klymax402.com",
+    "stablecoin-mcap.hergertsynthora.com",
+    "staging.402utils.com",
+    "stem.x402.press",
+    "stock-price.api.klymax402.com",
+    "tech-enrichment.api.klymax402.com",
+    "text-classifier.api.klymax402.com",
+    "text-to-speech.api.klymax402.com",
+    "text-translator.api.klymax402.com",
+    "timezone-converter.api.klymax402.com",
+    "token-holders.api.klymax402.com",
+    "token-ohlcv.api.klymax402.com",
+    "token-price.api.klymax402.com",
+    "token-safety.api.klymax402.com",
+    "transit402.dev",
+    "trust402.aztecbeacon.uk",
+    "tts-service-production-e8a7.up.railway.app",
+    "twitter-scraper.api.klymax402.com",
+    "txintent.hergertsynthora.com",
+    "unit-converter.api.klymax402.com",
+    "url-shortener.api.klymax402.com",
+    "user-agent-parser.api.klymax402.com",
+    "uuid-generator.api.klymax402.com",
+    "vector-search.api.klymax402.com",
+    "weather-api.api.klymax402.com",
+    "weather.x402.press",
+    "web-scraper.api.klymax402.com",
+    "web-search.api.klymax402.com",
+    "webhook-tester.api.klymax402.com",
+    "websearch.hergertsynthora.com",
+    "whale-alert.api.klymax402.com",
+    "x402.servicesmax.xyz",
+    "x402meta.hergertsynthora.com"
+   ],
+   "started_hosts": [
+    "agent-offers-api-replitzip.replit.app",
+    "mcp.viridisconservation.com"
+   ]
+  }
+ },
+ "price_changes": {
+  "window": {
+   "hosts_read_on_two_or_more_days": 942,
+   "asset_changed": 0,
+   "read_on_two_or_more_days_one_asset": 942,
+   "more_than_one_price": 21,
+   "ended_higher": 12,
+   "ended_lower": 7,
+   "ended_where_it_started": 2,
+   "hosts": [
+    "agentworld.me",
+    "api.babyblueviper.com",
+    "api.getanyapi.com",
+    "api.mcx-ventures.com",
+    "aura-revenue.helionixlabs.com",
+    "cheaptokens.ai",
+    "coil.trade",
+    "horrorstoryapi.vercel.app",
+    "netintel.dev",
+    "orchard-data.letom1176.workers.dev",
+    "orchard-data.netlify.app",
+    "property.payapi.market",
+    "randomfactsx402.vercel.app",
+    "runwayoracle.com",
+    "sat.ipintel.ai",
+    "sftunes.com",
+    "trader.rigoblock.com",
+    "vedetta.dethboy.com",
+    "web-production-18a32.up.railway.app",
+    "x402-agent-store.rileycraig14.workers.dev",
+    "x402.swaphunt.dev"
+   ]
+  },
+  "prior_window": {
+   "hosts_read_on_two_or_more_days": 1063,
+   "asset_changed": 2,
+   "read_on_two_or_more_days_one_asset": 1061,
+   "more_than_one_price": 30,
+   "ended_higher": 12,
+   "ended_lower": 15,
+   "ended_where_it_started": 3,
+   "hosts": [
+    "api.babyblueviper.com",
+    "api.getanyapi.com",
+    "api.gmfarcaster.com",
+    "api.kadec0.xyz",
+    "api.losbeto.xyz",
+    "api.predictionmarketdata.io",
+    "app.r3p.xyz",
+    "btcnode.uk",
+    "deepseek.x402.press",
+    "dripstack.com",
+    "dripstack.xyz",
+    "embed.gedx402.com",
+    "euroref.dev",
+    "gateway.gedx402.com",
+    "imagegen.coinopai.com",
+    "images-api.gedx402.com",
+    "latamref.dev",
+    "mearef.dev",
+    "notary.forgemesh.io",
+    "orchard-data.letom1176.workers.dev",
+    "orchard-data.netlify.app",
+    "pro-api.coingecko.com",
+    "router.forgemesh.io",
+    "runwayoracle.com",
+    "travel.forgemesh.io",
+    "voice.forgemesh.io",
+    "www.tereno.xyz",
+    "x402-data-api.sigrunner.workers.dev",
+    "x402-seller.onrender.com",
+    "x402.swaphunt.dev"
+   ]
+  }
+ },
+ "manifest_signatures": {
+  "window_max": 0,
+  "prior_window_max": 0,
+  "window_days_status_ok": 30,
+  "prior_window_days_status_ok": 31
+ },
+ "rate_limit_status": 429,
+ "inputs": [
+  {
+   "date": "2026-09-17",
+   "payload_sha256": "c59a835d57c8310314c6e2b158ec17e1694d6267f084962b6b6bd4c0b5ee4478"
+  },
+  {
+   "date": "2026-09-18",
+   "payload_sha256": "10de466f3fab39dc268ee729195350db1c073330d1f34b76bcdb9d6cc65f604f"
+  },
+  {
+   "date": "2026-09-19",
+   "payload_sha256": "5cb1dd0a77fdf12ad8af8e03abf01c8b4291540c58c22e31f93330e69cd9b348"
+  },
+  {
+   "date": "2026-09-20",
+   "payload_sha256": "3929b77016e4dc6dab3cd37db619d0656d0cba681c7971b6eaa8514ec5fe1f86"
+  },
+  {
+   "date": "2026-09-21",
+   "payload_sha256": "a5e4321f03fd938de104c4cc744374f9a120fd19578ff4d9f15652dcd6fe0494"
+  },
+  {
+   "date": "2026-09-22",
+   "payload_sha256": "db8988723d93fe31818aec6e69c790ea7de2a0201a99e9cfd3f48c4c947de0a5"
+  },
+  {
+   "date": "2026-09-23",
+   "payload_sha256": "414d1dd48fe320554f07d5b44f5b415e2c1c6819f8d434bccfb914c8c4e93998"
+  },
+  {
+   "date": "2026-09-24",
+   "payload_sha256": "04487d498ee8823b2ba7772e5c6899cad1dbde5360eb53583b832e69847ac13d"
+  },
+  {
+   "date": "2026-09-25",
+   "payload_sha256": "49e1b8136a2980c7baf528d694c7e6d97b16df39d078ff492e83dd0db87bb5cf"
+  },
+  {
+   "date": "2026-09-26",
+   "payload_sha256": "74aa23fa3971dfcbfa96a8d06d481e111a2b96820acd81f0e8f8b9cdbad8083c"
+  },
+  {
+   "date": "2026-09-27",
+   "payload_sha256": "47340c8b03d8804b4bcadaab4ad39e3a7142f5b0e4c2a0be8e9110f20b7997e9"
+  },
+  {
+   "date": "2026-09-28",
+   "payload_sha256": "33ac78548d8dfe3ceb8b73c0f8db0d810d356cbad231f4b1e3fc696ef74bb474"
+  },
+  {
+   "date": "2026-09-29",
+   "payload_sha256": "cc99e41e88f1369908f3333c791178139e79dfa5a40164d936072a19eb389fea"
+  },
+  {
+   "date": "2026-09-30",
+   "payload_sha256": "1b8fd8c874c413b425b047fd2695c28b50529758866ea43d37a8c1389690660e"
+  },
+  {
+   "date": "2026-10-01",
+   "payload_sha256": "bcdd3dfdf7f0309e5c80cb319bf982b3a09934bb79ea075c0aa1f85b01f4d4a7"
+  },
+  {
+   "date": "2026-10-02",
+   "payload_sha256": "904a5751614bf96aacb5db0788b278795aa610a85657ff88c8ff2ece06f13c17"
+  },
+  {
+   "date": "2026-10-03",
+   "payload_sha256": "5ab6287f4391d9e0707535fb394921ed469b4205fb5d862ae214f94f086f0666"
+  },
+  {
+   "date": "2026-10-04",
+   "payload_sha256": "57ee063585ee51e3598dbf78cfccd1705a553fa7998af71b15abc10211b9f447"
+  },
+  {
+   "date": "2026-10-05",
+   "payload_sha256": "47b84c41fcfa06bd08280cdffe4c3a9660e4ade6e6499073efccd34ead864134"
+  },
+  {
+   "date": "2026-10-06",
+   "payload_sha256": "9a540dc0640a6bbc7ad519303978552001aeedf21e589db6f029ab27a88e6f13"
+  },
+  {
+   "date": "2026-10-07",
+   "payload_sha256": "81bff9889a3fd839bfe43f92feb33657f01bb07c5704e8fa93453738eae25dec"
+  },
+  {
+   "date": "2026-10-08",
+   "payload_sha256": "90c81892a552d9d4efe7f976b5aa276f576ae1a226380e424b753256f81c0454"
+  },
+  {
+   "date": "2026-10-09",
+   "payload_sha256": "f924107c7f01d530f548e229af9732b37f5e7a8336274d3f4ed621e8496c6998"
+  },
+  {
+   "date": "2026-10-10",
+   "payload_sha256": "415f69311d20734f7fda52672b1b9f0760920920a041f3137bdfee90b2592599"
+  },
+  {
+   "date": "2026-10-11",
+   "payload_sha256": "44f543ea64daa06a503fd99c7956bd13712a0516df01ca298f8607ea4cfac456"
+  },
+  {
+   "date": "2026-10-12",
+   "payload_sha256": "02049059b9fc4ce27f00cd965a883daa3f18d662be4d8cbb766ab56b0dabaa90"
+  },
+  {
+   "date": "2026-10-13",
+   "payload_sha256": "cc19a5210551da51b195b434c1aacb1b1b12132859ea308ec1c0d6496c02a635"
+  },
+  {
+   "date": "2026-10-14",
+   "payload_sha256": "b170249fbbd6a9727a9d347642bb94c24aa63066d655404d40c4c349abad08ef"
+  },
+  {
+   "date": "2026-10-15",
+   "payload_sha256": "f9e9e578c676a753cac83cc59320b9fdbbb4d409db54db29e8e8b8468b31e7bf"
+  },
+  {
+   "date": "2026-10-16",
+   "payload_sha256": "882e990f762e06f5fa6b909369347d36cc806f1d04ba0e6fe094a1a0418e6cb4"
+  },
+  {
+   "date": "2026-10-17",
+   "payload_sha256": "a4cf98dc1be9076fc28aae962adab1312b4eccaa5b525f20cc0ac857f470ffa7"
+  },
+  {
+   "date": "2026-10-18",
+   "payload_sha256": "41a1e1a482f9e564f39df6ba4c6a113bc649c9a4b890f8638d90701680e27e34"
+  },
+  {
+   "date": "2026-10-19",
+   "payload_sha256": "cd9e3a5b656937832b23fd0610a51d8c5ebc8817c4f72067c02f81159c1ca448"
+  },
+  {
+   "date": "2026-10-20",
+   "payload_sha256": "ee1cfe7f726e3011794e5b37b85d6b979d03b42e9e0d57c5b76a2b44def5df09"
+  },
+  {
+   "date": "2026-10-21",
+   "payload_sha256": "e160bdee569f77a7737c7f41cf881c562e949f7b1d3e76d1d9bcb50c215ceb93"
+  },
+  {
+   "date": "2026-10-22",
+   "payload_sha256": "7b32598cee49759d852e2415f91fc39c79c8e40f2aba5e5c06298dfbd030689e"
+  },
+  {
+   "date": "2026-10-23",
+   "payload_sha256": "50b9447bd29c2be0a5961e4c0943c442afcf219488cc29f07ea58d87f9ef8fed"
+  },
+  {
+   "date": "2026-10-24",
+   "payload_sha256": "a238e6f7f5b310487047905176c2faf5c141d0ad81cf1b19443bc9a04075ae95"
+  },
+  {
+   "date": "2026-10-25",
+   "payload_sha256": "3c5c5cb4d305d185998b8afa4896e055746de087566d0fae56d534f85c3732d7"
+  },
+  {
+   "date": "2026-10-26",
+   "payload_sha256": "37b1ee9292accdabfe24c183b1739c936af0dbc25ec84c9399338481c0ea0a87"
+  },
+  {
+   "date": "2026-10-27",
+   "payload_sha256": "01ef444c1174b8aa69a0707fb017bec7faac89d5acf9abbdbab6e3a8eb460bce"
+  },
+  {
+   "date": "2026-10-28",
+   "payload_sha256": "858a7b31209e9707cc9549774887cca47724adbbe46d831dc0bd82ed4f5aee13"
+  },
+  {
+   "date": "2026-10-29",
+   "payload_sha256": "a7a86328db7abcfd8da58cbf8409b71eba23eb63c489ccb2e48f5ec7aa4d5df8"
+  },
+  {
+   "date": "2026-10-30",
+   "payload_sha256": "3cf963cad4fd987ba5a940ae856b41849ccec66073bb29fa015b49e0dab5f0b3"
+  },
+  {
+   "date": "2026-10-31",
+   "payload_sha256": "5e18b624a45636391641a5ba2bbeed6435779b853ef3f34d0d445fcaa5f752f9"
+  },
+  {
+   "date": "2026-11-01",
+   "payload_sha256": "249e8b3726fa022e4650426c41f118d673f8b8ed2311091dde4cc1d52625611b"
+  },
+  {
+   "date": "2026-11-02",
+   "payload_sha256": "f73f1612b2623417d1fa2defcfe71cd9d5d7404e26ba794834474d8d86edf3f9"
+  },
+  {
+   "date": "2026-11-03",
+   "payload_sha256": "78e50843421ffde0dcebba127c2d848ec9255b2d3bafaf0d0a3dfacbfe192f1e"
+  },
+  {
+   "date": "2026-11-04",
+   "payload_sha256": "587b9ae74d14194f33a5322f9791a858d1b354ea14ba22c878d5b18e606b2458"
+  },
+  {
+   "date": "2026-11-05",
+   "payload_sha256": "9918a26a40e883e1a8cbef26ed9190d98b53f3081f6bc7a9ebc2399d71b46788"
+  },
+  {
+   "date": "2026-11-06",
+   "payload_sha256": "3df232ca05faff2fc3c4e9c35d1159633b52f86520f8725b2f1a924c801ab061"
+  },
+  {
+   "date": "2026-11-07",
+   "payload_sha256": "9279c2839aee262648f56a81aa6844d0db5b48e00b0f6bd04c873879e089c36e"
+  },
+  {
+   "date": "2026-11-08",
+   "payload_sha256": "5696395c50a571fd3841e6f8edfc6d761b330cb77527cb70011bdb652ca9af56"
+  },
+  {
+   "date": "2026-11-09",
+   "payload_sha256": "fbad809a97755328f087eb2b21e9387e5014c305d363088ab6c5f696af783872"
+  },
+  {
+   "date": "2026-11-10",
+   "payload_sha256": "1b548e01656fa6f7f7b35686d67cdecd306397eed49e42ab585e3a56451b4ac2"
+  },
+  {
+   "date": "2026-11-11",
+   "payload_sha256": "f06e62281275841a55f6cef7b721892e57c7aace35fd2c5f8367f70cbff14ae4"
+  },
+  {
+   "date": "2026-11-12",
+   "payload_sha256": "847c4153615e01f57c5c60174f559a63f3a41435cc5397e7fbdcbbf17d26e46b"
+  },
+  {
+   "date": "2026-11-13",
+   "payload_sha256": "b925305e1e5a0934a1f0747c95ef6bdd7a68a57598921355883bf690f69e01f4"
+  },
+  {
+   "date": "2026-11-14",
+   "payload_sha256": "bd9492b26c74b367b252ef8138b8e09f13f8b73cd8f8def3eacd39fe0515e7fb"
+  },
+  {
+   "date": "2026-11-15",
+   "payload_sha256": "a4f43e6c128e29d1dba5929462b0bf63bbdb8af6880be9d3c1444ae15a22078a"
+  },
+  {
+   "date": "2026-11-16",
+   "payload_sha256": "1ff4ad46d1b98bc127169e12d79ca88736ad251aa4d35004ede4a026062329e1"
+  },
+  {
+   "date": "2026-11-17",
+   "payload_sha256": "665a5845e8847781b25392099e7af405660041a1defc701e98d12d91a4d21fdf"
+  },
+  {
+   "date": "2026-11-18",
+   "payload_sha256": "8e438a9a022067919e7a0c1559fbc05846b57c1d8adad93b93d589fef7411a8c"
+  },
+  {
+   "date": "2026-11-19",
+   "payload_sha256": "a9a6ef1965aeca043a32f7294ea10b8f1d32175a8142aef65e5cb3ebdcad0c59"
+  },
+  {
+   "date": "2026-11-20",
+   "payload_sha256": "a0a3519b6543a3198d2c83874a4e68c7767c337798410659362d17219e50192d"
+  },
+  {
+   "date": "2026-11-21",
+   "payload_sha256": "45e0efd8ade664d84e9dc93a4abe5ea329d2ff15da79a26aec6c6018394b9083"
+  },
+  {
+   "date": "2026-11-22",
+   "payload_sha256": "77612037ace5a32e398a02ffe0e7f29798cd70c3ee2b31078813b50e28c15144"
+  },
+  {
+   "date": "2026-11-23",
+   "payload_sha256": "d527eb04ad010f33cc9cf707d6a43f5cca3f8ded9c267975dbd0d95bb82b900a"
+  },
+  {
+   "date": "2026-11-24",
+   "payload_sha256": "a04ec8bd707eb04201ff2ced6401804e92d3cfffc2817cb97962e9bd9bb1ff4f"
+  },
+  {
+   "date": "2026-11-25",
+   "payload_sha256": "ce759dde57e8ced573ea969ceb8455bcbb10420804521e907be8c87c2c38a3e9"
+  },
+  {
+   "date": "2026-11-26",
+   "payload_sha256": "a02076e231a405369cb4252acac05e7dc681f855dcc4d0056998ee704c321ad1"
+  },
+  {
+   "date": "2026-11-27",
+   "payload_sha256": "2c8d8e037ed16eb99b6d0069b323826abd28513e03aff56ef7485bd3491324b7"
+  },
+  {
+   "date": "2026-11-28",
+   "payload_sha256": "d863d19965f674671255fa31ae15f831d1d7a6550b61ba28451c5c59607a719b"
+  },
+  {
+   "date": "2026-11-29",
+   "payload_sha256": "fd4045ba73850b5b81fcda6dfd857331eafac67c27b689d900bd068c50698bdb"
+  },
+  {
+   "date": "2026-11-30",
+   "payload_sha256": "ab0c295bd9a999b0f493d319e56407014e7ce9b052ce505cb2ce1a29280635cc"
+  },
+  {
+   "date": "2026-12-01",
+   "payload_sha256": "a0f9870452e3ec27ec1af63c8825833fd13f7582ac635c878bdba7ce587c03d1"
+  },
+  {
+   "date": "2026-12-02",
+   "payload_sha256": "6e5d05c76af04427b63d2cbd83e61872ae1524d403c19ab70430671719a1898a"
+  },
+  {
+   "date": "2026-12-03",
+   "payload_sha256": "39beb4ce8dd06972a78d6af2f3d312187b579fdc4b910fb8aa5b60c460e12bed"
+  },
+  {
+   "date": "2026-12-04",
+   "payload_sha256": "e871f8d335dab88a5811541edc04513af012bb5de18c0ae2021767c9a5c35c02"
+  },
+  {
+   "date": "2026-12-05",
+   "payload_sha256": "149bc555babeedaaa92e78a350447b3fe0d71b5df5cfca65a1f5229e297ebe2d"
+  },
+  {
+   "date": "2026-12-06",
+   "payload_sha256": "eb87be65810d7e7d733ad43bd12fd86d0d188fa976b873aa13fa8684c47b91da"
+  },
+  {
+   "date": "2026-12-07",
+   "payload_sha256": "9f508e024bb41c3d80f3ac8f2f802b389eeee14456436a440e7f87893280de17"
+  },
+  {
+   "date": "2026-12-08",
+   "payload_sha256": "58ee631c1a5d889705e7fa5b7d3c5fa9bea2a45a79a6e0b48f5e44a8a30fd9c7"
+  },
+  {
+   "date": "2026-12-09",
+   "payload_sha256": "b0842c74d5a23e4037e30981790fac38463ffe8ca09b47949a279e1a0fa7c5de"
+  },
+  {
+   "date": "2026-12-10",
+   "payload_sha256": "9b1d8058ef12a47bad721fa0209aa5b7d865d79571774d5dde41315aa707d175"
+  },
+  {
+   "date": "2026-12-11",
+   "payload_sha256": "e930defd0c0f1549c9885b2e125430b9654a7b719ef8af447b5cc7917546cbfa"
+  },
+  {
+   "date": "2026-12-12",
+   "payload_sha256": "a6c87e20306375ca66a9eccc7e20cc31552922826131378326859e942af0328e"
+  },
+  {
+   "date": "2026-12-13",
+   "payload_sha256": "233de5af6cf5c604598eb89d5731aaed9d4cb29ff352a6ff2e53a5cdfdabe2e3"
+  },
+  {
+   "date": "2026-12-14",
+   "payload_sha256": "c4cd5e03183795b2dc1ef195adfcffb48b610379a522d2b96cf1418869d2e443"
+  },
+  {
+   "date": "2026-12-15",
+   "payload_sha256": "44199801b86ec55cd3f7462e6f3fba2a11f9596259429b15f7eb1709b8baad23"
+  },
+  {
+   "date": "2026-12-16",
+   "payload_sha256": "615cc5fc5b847fff2b408a87f4509883cd2ec15c908e2260aea02bd8f6fac00e"
+  }
+ ],
+ "cohort": {
+  "day": "2026-08-19",
+  "payload_sha256": "69658ac4ad91e1a660077a60e3bc8f9ac25b25af761f4b6633d60239d3e4c716",
+  "hosts": 1348,
+  "still_gated": 992,
+  "still_gated_pct": 73.6,
+  "definition": "payment-gated on the cohort day and on the last day of the window"
+ },
+ "change_vs_prior_window_end": {
+  "answered": -18,
+  "payment_gated": -48,
+  "signable": -48,
+  "blocked": 5,
+  "v1_only": -4,
+  "both_dialects": -7,
+  "manifest_answered_2xx": -32
+ }
+}
