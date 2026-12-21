@@ -24,7 +24,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import partial_vs_wire as v1
 import terms_compare as T
-from dialect_agreement import _canon_network
 from partial_vs_wire import HERE, MANIFESTS, WORKERS
 
 OUT = HERE / "partial_vs_wire_v2.json"
@@ -39,7 +38,7 @@ def norm(offer):
     return {
         "payTo": T.canon_address(offer.get("payTo")),
         "asset": T.canon_address(offer.get("asset")),
-        "network": _canon_network(offer.get("network")),
+        "network": T.canon_network(offer.get("network")),
     }
 
 

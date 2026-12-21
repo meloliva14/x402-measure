@@ -6,7 +6,8 @@ Three changes from v1, as promised on #2953 (issuecomment-7859023559):
    mixed case is a checksum over the same 20 bytes. Base58 (Solana) is case-sensitive: two strings
    that differ only in case decode to two different 32-byte keys. v2 folds a value only when it is
    a well-formed 0x address (the same test settlement.py's HEX20 applies) and compares everything
-   else exactly as served.
+   else exactly as served. Network ids get the same rule: v1 names ("base") still map to CAIP-2,
+   and every other id is compared as served, because a Solana CAIP-2 reference is base58 too.
 
 2. Partial comparisons. v1 called a host agree if the fields it could compare matched, even when
    that was one field. agents.freederia.com was compared on amount alone and counted with the 108
@@ -17,6 +18,8 @@ Three changes from v1, as promised on #2953 (issuecomment-7859023559):
    verdict can be rechecked from the JSON without probing the host again.
 """
 import re
+
+from dialect_agreement import _NETWORK_ALIASES
 
 VERSION = 2
 
@@ -35,6 +38,22 @@ def canon_address(v):
     if not s:
         return None
     return s.lower() if _EVM.match(s) else s
+
+
+def canon_network(v):
+    """A v1 network name maps to its CAIP-2 id. Anything else is compared as served.
+
+    v1 lowercased every network. A CAIP-2 reference is case-sensitive, and Solana's is the start
+    of a base58 genesis hash, so solana:5eykt4Us... and solana:5EYKT4US... are different strings
+    that v1 would have called one chain. Only the alias lookup ignores case, because the v1 names
+    it maps ("base", "Base") are names, not identifiers.
+    """
+    if v is None:
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    return _NETWORK_ALIASES.get(s.lower(), s)
 
 
 def terms(offer):
