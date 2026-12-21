@@ -31,6 +31,13 @@ check("an upper-case 0X prefix is not folded into the 0x spelling",
       T.canon_address("0X" + USDC_BASE[2:]) != T.canon_address(USDC_BASE))
 check("whitespace around an address is ignored", T.canon_address(f" {MINT} ") == MINT)
 check("an empty address is absent, not a value", T.canon_address("  ") is None)
+SOL_NET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+check("a Solana CAIP-2 id differing only in case is a different network",
+      T.canon_network(SOL_NET) != T.canon_network(SOL_NET.replace("5eykt4Us", "5EYKT4US")))
+check("v1 network names still map to CAIP-2, whatever their case",
+      T.canon_network("Base") == T.canon_network("base") == T.canon_network("eip155:8453") == "eip155:8453")
+check("v1 lowercasing did hide the Solana network difference (the bug this fixes)",
+      DA1._canon_network(SOL_NET) == DA1._canon_network(SOL_NET.replace("5eykt4Us", "5EYKT4US")))
 check("v1 lowercasing did hide the base58 difference (the bug this fixes)",
       DA1._norm({"payTo": MINT})["payTo"] == DA1._norm({"payTo": MINT_CASE})["payTo"])
 

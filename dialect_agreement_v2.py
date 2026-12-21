@@ -22,7 +22,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import terms_compare as T
-from dialect_agreement import FIELDS, HERE, SWEEP, WORKERS, _canon_amount, _canon_network, _first_offer
+from dialect_agreement import FIELDS, HERE, SWEEP, WORKERS, _canon_amount, _first_offer
 import dialect_agreement as v1
 
 OUT = HERE / "dialect_agreement_v2.json"
@@ -32,7 +32,7 @@ _VERDICT = {"agree": "agree", "agree-partial": "agree-partial", "disagree": "DIS
 
 
 def norm(offer):
-    """v1's _norm with comparator v2's address rule. Amount and network are canonicalised as in v1."""
+    """v1's _norm with comparator v2's address and network rules. Amount is canonicalised as in v1."""
     if not isinstance(offer, dict):
         return None
     amount = offer.get("amount")
@@ -43,7 +43,7 @@ def norm(offer):
         "asset": T.canon_address(asset),
         "amount": _canon_amount(amount),
         "payTo": T.canon_address(offer.get("payTo") or offer.get("payto") or offer.get("recipient")),
-        "network": _canon_network(offer.get("network") or offer.get("chain")),
+        "network": T.canon_network(offer.get("network") or offer.get("chain")),
     }
 
 
