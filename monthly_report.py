@@ -151,6 +151,22 @@ def usdc(atomic) -> str:
 
 # --- figures -----------------------------------------------------------------------------
 
+def sweep_complete(sm: dict) -> bool:
+    """A signed-manifest sweep is counted only if it says it finished and it checked every pinned
+    host. A partial sweep's counts are left out rather than read as a smaller number."""
+    return (bool(sm) and sm.get("status") == "ok" and sm.get("population") is not None
+            and sm.get("checked") == sm.get("population"))
+
+
+def signature_range(sms: list[dict]) -> dict:
+    """carrying_a_signature over the days whose sweep completed. Days without a complete sweep
+    are counted, never filled with 0."""
+    vals = [s.get("carrying_a_signature") for s in sms if sweep_complete(s)]
+    vals = [v for v in vals if isinstance(v, int)]
+    return {"complete_days": len(vals), "days_without_complete_sweep": len(sms) - len(vals),
+            "min": min(vals) if vals else None, "max": max(vals) if vals else None}
+
+
 def day_state(doc: dict) -> dict:
     rows = doc["observations"]
     v = Counter(r["verdict"] for r in rows)
@@ -162,6 +178,7 @@ def day_state(doc: dict) -> dict:
     med = statistics.median(base) if base else None
     sm = doc["manifest"].get("signed_manifests") or {}
     smv = sm.get("verdicts") or {}
+    complete = sweep_complete(sm)
     return {
         "date": doc["date"],
         "hosts_observed": len(rows),
@@ -182,8 +199,8 @@ def day_state(doc: dict) -> dict:
         "manifest_population": sm.get("population"),
         "manifest_status": sm.get("status"),
         "manifest_answered_2xx": (sm.get("checked", 0) - smv.get("unreachable", 0)
-                                  - smv.get("refused", 0)) if sm else None,
-        "manifest_carrying_a_signature": sm.get("carrying_a_signature"),
+                                  - smv.get("refused", 0)) if complete else None,
+        "manifest_carrying_a_signature": sm.get("carrying_a_signature") if complete else None,
     }
 
 
@@ -251,6 +268,52 @@ def n(x) -> str:
 def delta(now, then) -> str:
     d = now - then
     return "unchanged" if d == 0 else f"{'up' if d > 0 else 'down'} {n(abs(d))}"
+
+
+def day_count(k: int) -> str:
+    return f"{n(k)} day" if k == 1 else f"{n(k)} days"
+
+
+def signature_phrase(r: dict) -> str:
+    k, gap = r["complete_days"], r["days_without_complete_sweep"]
+    if not k:
+        return "not counted, because no sweep completed"
+    if r["max"] == 0:
+        s = f"none in any of the {n(k)} complete daily sweeps"
+    elif r["min"] == r["max"]:
+        s = f"{n(r['max'])} in each of the {n(k)} complete daily sweeps"
+    else:
+        s = f"between {n(r['min'])} and {n(r['max'])} across the {n(k)} complete daily sweeps"
+    return s + (f" (no complete sweep on {day_count(gap)})" if gap else "")
+
+
+def manifest_paragraph(F: dict) -> str:
+    c, p = F["state"]["window_end"], F["state"]["prior_window_end"]
+    ms = F["manifest_signatures"]
+    if "window_max" in ms:
+        # issues before 2027-01, kept byte-identical so their Reproduce line still holds
+        return (f"8. **Discovery manifests: {n(c['manifest_answered_2xx'])} of the {n(c['manifest_population'])} "
+                f"hosts pinned as manifest publishers** answered /.well-known/x402 with a success status "
+                f"({n(p['manifest_answered_2xx'])} before). That counts a response, not a valid manifest. Hosts "
+                f"serving a signature document: {n(ms['window_max'])} on every day of the month, and "
+                f"{n(ms['prior_window_max'])} in the month before.")
+    pop = c["manifest_population"]
+    who = f"the {n(pop)} hosts pinned as manifest publishers" if pop is not None else \
+          "the hosts pinned as manifest publishers"
+    before = (f"{n(p['manifest_answered_2xx'])} on {p['date']}" if p["manifest_answered_2xx"] is not None
+              else f"the {p['date']} sweep did not complete")
+    if c["manifest_answered_2xx"] is None:
+        head = (f"8. **Discovery manifests: not counted for {c['date']}**, because that day's sweep of {who} "
+                f"did not complete. "
+                + (f"On {p['date']}, {n(p['manifest_answered_2xx'])} answered /.well-known/x402 with a success "
+                   f"status." if p["manifest_answered_2xx"] is not None
+                   else f"The {p['date']} sweep did not complete either."))
+    else:
+        head = (f"8. **Discovery manifests: {n(c['manifest_answered_2xx'])} of {who}** answered "
+                f"/.well-known/x402 with a success status ({before}). That counts a response, not a valid "
+                f"manifest.")
+    return (f"{head} Hosts serving a signature document: {signature_phrase(ms['window'])} this month, and "
+            f"{signature_phrase(ms['prior_window'])} the month before.")
 
 
 def render(F: dict) -> str:
@@ -324,11 +387,7 @@ def render(F: dict) -> str:
         f"{n(sp['other'])} before). The snapshot records the contract address, not the network, so the chain "
         f"is read from the address. A testnet challenge is signable and moves no real money.",
         "",
-        f"8. **Discovery manifests: {n(c['manifest_answered_2xx'])} of the {n(c['manifest_population'])} hosts "
-        f"pinned as manifest publishers** answered /.well-known/x402 with a success status "
-        f"({n(p['manifest_answered_2xx'])} before). That counts a response, not a valid manifest. Hosts serving "
-        f"a signature document: {n(F['manifest_signatures']['window_max'])} on every day of the month, and "
-        f"{n(F['manifest_signatures']['prior_window_max'])} in the month before.",
+        manifest_paragraph(F),
         "",
         *([f"9. **August cohort still payment-gated: {n(F['cohort']['still_gated'])} of "
            f"{n(F['cohort']['hosts'])} hosts** that were payment-gated on {F['cohort']['day']} were "
@@ -500,6 +559,10 @@ def main(argv=None) -> int:
             "prior_window_max": max(s.get("carrying_a_signature", 0) for s in sm_then),
             "window_days_status_ok": sum(1 for s in sm_now if s.get("status") == "ok"),
             "prior_window_days_status_ok": sum(1 for s in sm_then if s.get("status") == "ok"),
+        } if issue < "2027-01" else {
+            # from 2027-01: complete sweeps only, as a range, with the days lacking one counted
+            "window": signature_range(sm_now),
+            "prior_window": signature_range(sm_then),
         },
         "rate_limit_status": 429,
         "inputs": [{"date": d, "payload_sha256": docs[d]["_payload_sha256"]} for d in days],
@@ -522,9 +585,13 @@ def main(argv=None) -> int:
                        "still_gated": len(g0 & g1), "still_gated_pct": pct(len(g0 & g1), len(g0)),
                        "definition": "payment-gated on the cohort day and on the last day of the window"}
 
+    if issue >= "2027-01":
+        F["definitions"]["manifest_sweep_complete"] = (
+            "signed_manifests.status is ok and checked equals population; on any other day the manifest "
+            "counts are null and the day is counted under days_without_complete_sweep")
     now, then = F["state"]["window_end"], F["state"]["prior_window_end"]
     F["change_vs_prior_window_end"] = {
-        k: now[k] - then[k] for k in ("answered", "payment_gated", "signable", "blocked", "v1_only",
+        k: None if now[k] is None or then[k] is None else now[k] - then[k] for k in ("answered", "payment_gated", "signable", "blocked", "v1_only",
                                       "both_dialects", "manifest_answered_2xx")}
     md = render(F)
     bad = unbacked_numbers(md, F)
