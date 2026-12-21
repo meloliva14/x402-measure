@@ -331,6 +331,25 @@ def network_of(net: str):
     return ("unknown", None)
 
 
+def _key_part(v):
+    """One address as it goes into the cache key: folded only if judge_evm would accept it.
+
+    judge_evm lowercases a well-formed address before it reads the chain, so two spellings of one
+    valid address get the same verdict and can share a cache entry. A malformed spelling cannot:
+    "0X833589..." fails HEX20 and "0x833589..." passes it. The first version lowercased everything,
+    so whichever spelling came first decided the verdict for both. Folding only what HEX20 accepts
+    keeps the sharing that is safe and separates the spellings that are judged differently.
+    """
+    s = str(v)
+    return s.lower() if HEX20.match(s) else s
+
+
+def cache_key(o: dict) -> tuple:
+    """Two EVM offers with the same key must get the same verdict from judge_evm."""
+    return (o["scheme"], _key_part(o["asset"]), _key_part(o["payTo"]),
+            json.dumps({k: o["extra"].get(k) for k in ("name", "version", "assetTransferMethod")}, sort_keys=True))
+
+
 def judge_evm(o: dict, chain: Evm) -> tuple[str, str | None, dict]:
     pay, asset, ex = o["payTo"], o["asset"], o["extra"]
     method = ex.get("assetTransferMethod") or ("permit2" if o["scheme"] == "upto" else "eip3009")
@@ -470,9 +489,7 @@ def main(argv=None) -> int:
     for i in evm_idx:
         by_chain[network_of(opts[i]["network"])[1]].append(i)
 
-    def key_of(o):
-        return (o["scheme"], str(o["asset"]).lower(), str(o["payTo"]).lower(),
-                json.dumps({k: o["extra"].get(k) for k in ("name", "version", "assetTransferMethod")}, sort_keys=True))
+    key_of = cache_key
 
     def run_chain(cid):
         ch = chains[cid]

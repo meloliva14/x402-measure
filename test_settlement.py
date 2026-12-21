@@ -159,6 +159,17 @@ except RuntimeError:
     check("no RPC answering the head block ends the run loudly", True)
 S.post, S.time.sleep, S.EVM_RPCS = _post, _sleep, _rpcs
 
+# The verdict cache: same key must mean same verdict. "0X" fails HEX20 and "0x" passes it.
+_PAY = "0x4f71b54bda02913833589fcd6edb6e08f4c7c32d"
+_o = lambda pay: {"scheme": "exact", "asset": BASE_USDC, "payTo": pay, "extra": {"name": "USD Coin", "version": "2"}}
+check("an upper-case 0X payTo is judged malformed", S.judge_evm(_o("0X" + _PAY[2:]), None)[1] == "payto_malformed")
+check("an upper-case 0X payTo does not share a cache entry with the 0x spelling",
+      S.cache_key(_o("0X" + _PAY[2:])) != S.cache_key(_o(_PAY)))
+check("checksummed and lower-case spellings of one valid address share a cache entry",
+      S.cache_key(_o(_PAY.upper().replace("0X", "0x"))) == S.cache_key(_o(_PAY)))
+check("a base58 string is never case-folded into another key",
+      S.cache_key(_o("FmC5pYspDdjBnt")) != S.cache_key(_o("fmc5pyspddjbnt")))
+
 # The report guard: a host name with hyphenated digits is a name, a stray number is still refused.
 from monthly_report import unbacked_numbers
 _F = {"hosts": 43, "share": 12.5}
