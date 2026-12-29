@@ -2,8 +2,8 @@
   "schema": "x402-measure/flap-census/1",
   "series": {
     "first": "2026-08-08",
-    "last": "2026-12-28",
-    "days": 143
+    "last": "2026-12-29",
+    "days": 144
   },
   "definition": "host reads UNREACHABLE on day D and the same non-UNREACHABLE verdict on D-1 and D+1; each such flap mints two transitions that are not state changes, one in each adjacent window",
   "cause_is_not_determined": "the pattern is equally consistent with a transient prober failure and with the host being down only at the probe instant; the transition is unreal under either reading",
@@ -42,13 +42,13 @@
       "transitions": 14
     },
     "end_not_seen": {
-      "gaps": 182,
-      "host_days": 14499,
-      "transitions": 182
+      "gaps": 184,
+      "host_days": 14683,
+      "transitions": 184
     },
     "never_seen_answering": {
       "gaps": 14,
-      "host_days": 2002,
+      "host_days": 2016,
       "transitions": 0
     }
   },
@@ -1046,6 +1046,13 @@
       "from_detected_flap": 1,
       "involving_unreachable": 2,
       "excluding_unreachable": 3
+    },
+    {
+      "window": "2026-12-28->2026-12-29",
+      "raw": 4,
+      "from_detected_flap": 0,
+      "involving_unreachable": 2,
+      "excluding_unreachable": 2
     }
   ],
   "flaps": [
