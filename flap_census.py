@@ -4,10 +4,15 @@
 Why this exists
 ---------------
 A failed fetch can only ever move a host toward UNREACHABLE, never toward OK. That makes
-transport failure a ONE-DIRECTIONAL error: it can invent verdict transitions but never hide
-them. A host that reads X on Monday, UNREACHABLE on Tuesday and X again on Wednesday has not
-changed state at all, yet a naive day-over-day diff mints TWO transitions from it, one into
-UNREACHABLE and one back out, landing in two different published windows.
+transport failure a ONE-DIRECTIONAL error on any single row. A host that reads X on Monday,
+UNREACHABLE on Tuesday and X again on Wednesday shows no change between the two answers it gave,
+yet a naive day-over-day diff mints TWO transitions from it, one into UNREACHABLE and one back
+out, landing in two different published windows.
+
+Dropping every transition that touches UNREACHABLE is not free either. When a host reads X, goes
+unreachable and comes back as Y, that drops a real difference between two answers. An earlier
+version of this note said a transport failure can never hide a transition. That was wrong, and
+the "gaps" block in the output counts the cases.
 
 What this can and cannot tell you
 ---------------------------------
@@ -74,6 +79,51 @@ def find_flaps(series: dict[str, dict[str, str]]) -> list[dict]:
     return flaps
 
 
+def find_gaps(series: dict[str, dict[str, str]]) -> list[dict]:
+    """Every unbroken run of UNREACHABLE days per host, with the verdict on either side.
+
+    `before` or `after` is None when there is no row on that side: the series starts or ends, or
+    the host is not in that day's cohort. None means not observed, never "unchanged".
+    """
+    days = sorted(series)
+    gaps = []
+    for host in sorted({h for rows in series.values() for h in rows}):
+        run = 0
+        for i in range(len(days) + 1):
+            verdict = series[days[i]].get(host) if i < len(days) else None
+            if verdict == "UNREACHABLE":
+                run += 1
+                continue
+            if run:
+                start = i - run
+                before = series[days[start - 1]].get(host) if start else None
+                gaps.append({"host": host, "first": days[start], "last": days[i - 1],
+                             "days": run, "before": before, "after": verdict})
+            run = 0
+    return gaps
+
+
+def summarise_gaps(gaps: list[dict]) -> dict:
+    """Sort the gaps by what was seen on either side. The transitions sum to every recorded
+    transition that touches UNREACHABLE."""
+    def kind(g: dict) -> str:
+        if g["before"] is None or g["after"] is None:
+            return ("never_seen_answering" if g["before"] is g["after"] else
+                    "start_not_seen" if g["before"] is None else "end_not_seen")
+        side = "same_verdict" if g["before"] == g["after"] else "different_verdict"
+        return ("one_day_" if g["days"] == 1 else "multi_day_") + side
+
+    out = {}
+    for name in ("one_day_same_verdict", "multi_day_same_verdict", "one_day_different_verdict",
+                 "multi_day_different_verdict", "start_not_seen", "end_not_seen",
+                 "never_seen_answering"):
+        rows = [g for g in gaps if kind(g) == name]
+        out[name] = {"gaps": len(rows), "host_days": sum(g["days"] for g in rows),
+                     "transitions": sum((g["before"] is not None) + (g["after"] is not None)
+                                        for g in rows)}
+    return out
+
+
 def transitions(series: dict[str, dict[str, str]], a: str, b: str) -> list[tuple[str, str, str]]:
     """Hosts present both days whose verdict differs."""
     A, B = series[a], series[b]
@@ -102,6 +152,8 @@ def main() -> None:
             "excluding_unreachable": len(moved) - len(involving_unreachable),
         })
 
+    gaps = summarise_gaps(find_gaps(series))
+
     by_date = Counter(f["date"] for f in flaps)
     out = {
         "schema": "x402-measure/flap-census/1",
@@ -119,6 +171,7 @@ def main() -> None:
         "false_transitions_minted": len(flaps) * 2,
         "worst_day": {"date": by_date.most_common(1)[0][0],
                       "events": by_date.most_common(1)[0][1]} if flaps else None,
+        "gaps": gaps,
         "per_window": per_window,
         "flaps": flaps,
     }
@@ -135,6 +188,10 @@ def main() -> None:
     if out["worst_day"]:
         print(f"worst single day       {out['worst_day']['date']}  "
               f"{out['worst_day']['events']} events")
+    print()
+    print(f"  {'unreachable gaps':<30}{'gaps':>6}{'transitions':>13}{'host days':>11}")
+    for name, g in gaps.items():
+        print(f"  {name:<30}{g['gaps']:>6}{g['transitions']:>13}{g['host_days']:>11}")
     print()
     print(f"  {'window':<24}{'raw':>6}{'from flap':>11}{'incl UNREACH':>14}{'excl UNREACH':>14}")
     for w in per_window:

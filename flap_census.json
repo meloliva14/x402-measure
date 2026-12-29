@@ -15,6 +15,43 @@
     "date": "2026-08-10",
     "events": 23
   },
+  "gaps": {
+    "one_day_same_verdict": {
+      "gaps": 230,
+      "host_days": 230,
+      "transitions": 460
+    },
+    "multi_day_same_verdict": {
+      "gaps": 52,
+      "host_days": 412,
+      "transitions": 104
+    },
+    "one_day_different_verdict": {
+      "gaps": 12,
+      "host_days": 12,
+      "transitions": 24
+    },
+    "multi_day_different_verdict": {
+      "gaps": 8,
+      "host_days": 123,
+      "transitions": 16
+    },
+    "start_not_seen": {
+      "gaps": 14,
+      "host_days": 121,
+      "transitions": 14
+    },
+    "end_not_seen": {
+      "gaps": 182,
+      "host_days": 14499,
+      "transitions": 182
+    },
+    "never_seen_answering": {
+      "gaps": 14,
+      "host_days": 2002,
+      "transitions": 0
+    }
+  },
   "per_window": [
     {
       "window": "2026-08-08->2026-08-09",
