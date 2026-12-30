@@ -2,24 +2,24 @@
   "schema": "x402-measure/flap-census/1",
   "series": {
     "first": "2026-08-08",
-    "last": "2026-12-29",
-    "days": 144
+    "last": "2026-12-30",
+    "days": 145
   },
   "definition": "host reads UNREACHABLE on day D and the same non-UNREACHABLE verdict on D-1 and D+1; each such flap mints two transitions that are not state changes, one in each adjacent window",
   "cause_is_not_determined": "the pattern is equally consistent with a transient prober failure and with the host being down only at the probe instant; the transition is unreal under either reading",
   "is_a_lower_bound": "gaps two or more days wide, flaps on the first or last day, and flaps straddling a real state change are all undetected",
-  "flap_events": 230,
+  "flap_events": 231,
   "distinct_hosts": 102,
-  "false_transitions_minted": 460,
+  "false_transitions_minted": 462,
   "worst_day": {
     "date": "2026-08-10",
     "events": 23
   },
   "gaps": {
     "one_day_same_verdict": {
-      "gaps": 230,
-      "host_days": 230,
-      "transitions": 460
+      "gaps": 231,
+      "host_days": 231,
+      "transitions": 462
     },
     "multi_day_same_verdict": {
       "gaps": 52,
@@ -43,12 +43,12 @@
     },
     "end_not_seen": {
       "gaps": 184,
-      "host_days": 14683,
+      "host_days": 14866,
       "transitions": 184
     },
     "never_seen_answering": {
       "gaps": 14,
-      "host_days": 2016,
+      "host_days": 2030,
       "transitions": 0
     }
   },
@@ -1050,9 +1050,16 @@
     {
       "window": "2026-12-28->2026-12-29",
       "raw": 4,
-      "from_detected_flap": 0,
+      "from_detected_flap": 1,
       "involving_unreachable": 2,
       "excluding_unreachable": 2
+    },
+    {
+      "window": "2026-12-29->2026-12-30",
+      "raw": 6,
+      "from_detected_flap": 1,
+      "involving_unreachable": 2,
+      "excluding_unreachable": 4
     }
   ],
   "flaps": [
@@ -2665,6 +2672,13 @@
       "verdict": "NO_402",
       "window_in": "2026-12-26->2026-12-27",
       "window_out": "2026-12-27->2026-12-28"
+    },
+    {
+      "date": "2026-12-29",
+      "host": "nft-alpha-x402.fly.dev",
+      "verdict": "OK",
+      "window_in": "2026-12-28->2026-12-29",
+      "window_out": "2026-12-29->2026-12-30"
     }
   ]
 }
