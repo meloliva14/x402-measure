@@ -10,7 +10,8 @@ failure still holds:
   permit2_not_deployed      the recorded addresses still have no code
   payto_zero_address / domain_fields_missing   need no chain read; restated from the listing
 EVM reads use the block recorded in the file when the RPC still serves it, else the latest block,
-and the output says which. Solana reads are at the current slot.
+and the output says which. Solana reads are at the current slot, never the recorded one, because public
+Solana RPCs don't serve past state: an account opened after the census ran shows as CHANGED.
 
 Usage: python recheck_settlement.py settlement/settlement_<day>.json
 """
@@ -56,8 +57,11 @@ def solana_absent(keys):
             try:
                 got = rpc(SOLANA, "getMultipleAccounts", [batch, {"encoding": "base64",
                                                                   "dataSlice": {"offset": 0, "length": 0}}])
-                slot = got["result"]["context"]["slot"]
-                for k, v in zip(batch, got["result"]["value"]):
+                slot, vals = got["result"]["context"]["slot"], got["result"]["value"]
+                # a short reply, or an entry that is neither null nor an account, is not an answer
+                if len(vals) != len(batch) or not all(v is None or v["owner"] for v in vals):
+                    raise ValueError("incomplete getMultipleAccounts reply")
+                for k, v in zip(batch, vals):
                     out[k] = (v is not None, slot)
                 break
             except Exception:  # noqa: BLE001

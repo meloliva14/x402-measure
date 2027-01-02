@@ -44,10 +44,13 @@ is outside what this script can judge (another scheme or transfer method, a netw
 public RPC, a network string no registry lists, Circle Gateway batching), and the reason is
 written beside it.
 
-PINNING. Every EVM read for a chain is made at one block number, and every Solana read in one
-getMultipleAccounts batch carries its slot; both are recorded. The Bazaar listing is recorded by
-its sha256 and resource count. Anyone can recheck an UNRECEIVABLE verdict with one eth_call or one
-getAccountInfo.
+PINNING. Every EVM read for a chain is made at one block number, and that block is recorded. Solana
+reads can't be pinned: a public RPC answers only for the current slot. So each getMultipleAccounts
+batch has its own slot, and the slot written beside a Solana verdict is the one its own batch was
+read at. (Files with schema settlement/1 carry the lowest slot of the run there instead.) The Bazaar
+listing is recorded by its sha256 and resource count. Anyone can recheck an EVM verdict with one
+eth_call at the recorded block, while an RPC still serves it, and a Solana verdict with one
+getAccountInfo, which reads the account as it is now and not as it was at the recorded slot.
 
 WHAT THIS DOES NOT CLAIM. This is the Bazaar's listing, not each seller's live 402; a seller may
 serve different terms live. It does not try a payment. A token that is upgradeable can change its
@@ -72,7 +75,7 @@ from pathlib import Path
 from monthly_report import n, pct, unbacked_numbers
 
 HERE = Path(__file__).parent
-SCHEMA = "x402-measure/settlement/1"
+SCHEMA = "x402-measure/settlement/2"   # 2: evidence.slot is the verdict's own batch, not the run's lowest
 BAZAAR = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources"
 UA = {"user-agent": "verity-measure/1.0 (+https://github.com/meloliva14/x402-measure)",
       "content-type": "application/json"}
@@ -402,9 +405,12 @@ def judge_evm(o: dict, chain: Evm) -> tuple[str, str | None, dict]:
     return "RECEIVABLE", None, {}
 
 
-def solana_accounts(keys: list[str]) -> tuple[dict, int]:
-    """address -> {'owner': program} or None, for every key; and the lowest slot read."""
-    out, slots = {}, []
+def solana_accounts(keys: list[str]) -> tuple[dict, dict]:
+    """(address -> {'owner': program} or None, address -> the slot its batch was read at), every key.
+
+    Only an explicit null means the account is absent. A reply that is short, long or malformed does
+    not say which accounts it covers, so all of it is dropped and the batch is read again."""
+    out, slot_of = {}, {}
     for i in range(0, len(keys), 100):
         batch = keys[i:i + 100]
         body = {"jsonrpc": "2.0", "id": 1, "method": "getMultipleAccounts",
@@ -414,17 +420,22 @@ def solana_accounts(keys: list[str]) -> tuple[dict, int]:
             if attempt:
                 time.sleep(2 * attempt)                     # the public endpoint rate-limits
             try:
-                got = post(url, body)
-                vals = got["result"]["value"]
-                slots.append(got["result"]["context"]["slot"])
-                for k, v in zip(batch, vals):
-                    out[k] = {"owner": v["owner"]} if v else None
-                break
+                got = post(url, body)["result"]
+                slot, vals = got["context"]["slot"], got["value"]
+                accs = [None if v is None else {"owner": v["owner"]} for v in vals]
+                if len(accs) != len(batch):
+                    raise ValueError(f"asked for {len(batch)} accounts, got {len(accs)}")
+                if type(slot) is not int or any(a and not isinstance(a["owner"], str) for a in accs):
+                    raise ValueError("malformed getMultipleAccounts reply")
             except Exception as ex:  # noqa: BLE001
                 last = ex
+                continue
+            out.update(zip(batch, accs))
+            slot_of.update(dict.fromkeys(batch, slot))
+            break
         else:
             raise RuntimeError(f"solana rpc failed: {last}")
-    return out, min(slots) if slots else 0
+    return out, slot_of
 
 
 def main(argv=None) -> int:
@@ -520,25 +531,26 @@ def main(argv=None) -> int:
             elif solana_key(o["asset"]) is None:
                 pre[i] = ("UNRECEIVABLE", "asset_malformed", {})
         mints = sorted({opts[i]["asset"] for i in sol_idx if i not in pre})
-        mint_acc, s1 = solana_accounts(mints)
+        mint_acc, mint_slot = solana_accounts(mints)
         ata_of = {}
         for i in sol_idx:
             if i in pre:
                 continue
             o = opts[i]
-            acc = mint_acc.get(o["asset"])
+            acc = mint_acc[o["asset"]]                     # a key never read raises, it is not absent
             if not acc or acc["owner"] not in TOKEN_PROGRAMS:
-                pre[i] = ("UNRECEIVABLE", "asset_not_a_mint", {})
+                pre[i] = ("UNRECEIVABLE", "asset_not_a_mint", {"slot": mint_slot[o["asset"]]})
                 continue
             ata_of[i] = associated_token_account(solana_key(o["payTo"]), solana_key(o["asset"]), acc["owner"])
-        ata_acc, s2 = solana_accounts(sorted(set(ata_of.values())))
-        sol_slot = min(s1, s2)
+        ata_acc, ata_slot = solana_accounts(sorted(set(ata_of.values())))
+        sol_slot = min([*mint_slot.values(), *ata_slot.values()], default=None)
         for i in sol_idx:
             if i in pre:
                 verdicts[i] = pre[i]
-            elif ata_acc.get(ata_of[i]) is None and opts[i]["extra"].get("ataCreationRequired") is not True:
-                verdicts[i] = ("UNRECEIVABLE", "no_token_account", {"associated_token_account": ata_of[i], "slot": sol_slot})
-            elif ata_acc.get(ata_of[i]) is None:
+            elif ata_acc[ata_of[i]] is None and opts[i]["extra"].get("ataCreationRequired") is not True:
+                verdicts[i] = ("UNRECEIVABLE", "no_token_account",
+                               {"associated_token_account": ata_of[i], "slot": ata_slot[ata_of[i]]})
+            elif ata_acc[ata_of[i]] is None:
                 verdicts[i] = ("UNCHECKED", "token_account_created_on_payment", {"associated_token_account": ata_of[i]})
             else:
                 verdicts[i] = ("RECEIVABLE", None, {})
@@ -712,14 +724,16 @@ def render(F: dict) -> str:
         "## How to check one yourself",
         "",
         f"- All of them at once: `python recheck_settlement.py settlement/settlement_{day}.json` reads the chain "
-        f"again for every failing verdict, independently of the script that made it.",
+        f"again for every failing verdict, independently of the script that made it. EVM reads use the recorded "
+        f"block while an RPC still serves it. Solana reads are always current, because public Solana RPCs don't "
+        f"serve past state.",
         "- A signing mismatch: call DOMAIN_SEPARATOR() on the token at the pinned block and compare it with the "
         "signing domain built from the listing's extra.name, extra.version, the chain id and the token address.",
         "- A missing Solana account: derive the associated token account from the payTo and the mint, and call "
-        "getAccountInfo on it. Null means the account does not exist.",
+        "getAccountInfo on it. Null means the account does not exist now.",
         "",
         f"settlement_{day}.json beside this file has every failing option with its evidence, the block or slot "
-        f"it was read at, and the RPC that answered.",
+        f"of each verdict that was read from the chain, and the EVM RPCs used.",
         "",
         "## What this does not show",
         "",
@@ -736,8 +750,10 @@ def render(F: dict) -> str:
         "python settlement.py --out-dir settlement",
         "```",
         "",
-        "The listing changes daily, so a rerun reads a newer one; every failing verdict above can be rechecked "
-        "against the chain at the block or slot recorded beside it.",
+        "The listing changes daily, so a rerun reads a newer one; every failing verdict above can still be "
+        "rechecked: an EVM one at the block recorded beside it, while an RPC still serves that block, and a Solana "
+        "one against the account as it is now. The recorded Solana slot says when the account was read; an account "
+        "opened since then will show as changed.",
         "",
     ]
     return "\n".join(T)

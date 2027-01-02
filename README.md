@@ -23,7 +23,8 @@ on-chain. Python standard library only, nothing to install.
 - [Can x402 payments land?](settlement/settlement_2026-11-17.md): a daily settlement census of every
   payment option the CDP Bazaar lists, asking the chain whether a payment built from it could reach the
   seller. Public chain data only: no key, no signature, no payment. `recheck_settlement.py` rereads the
-  chain for every failing verdict, and `.github/workflows/settlement.yml` adds a file to
+  chain for every failing verdict (on Solana, the account as it is now, because public RPCs don't serve
+  past state), and `.github/workflows/settlement.yml` adds a file to
   [settlement/](settlement/) each day.
 
 A new monthly report is built on the 17th from the window ending on the 16th, held 48 hours for

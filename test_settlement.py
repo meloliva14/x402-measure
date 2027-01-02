@@ -159,6 +159,122 @@ except RuntimeError:
     check("no RPC answering the head block ends the run loudly", True)
 S.post, S.time.sleep, S.EVM_RPCS = _post, _sleep, _rpcs
 
+# Solana reads: each account keeps its own batch's slot, and only an explicit null reads as absent.
+import contextlib
+import hashlib
+import io
+import json
+import tempfile
+from pathlib import Path
+
+import recheck_settlement as R
+
+TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+ACC = {"owner": TOKEN, "lamports": 1, "data": ["", "base64"]}
+
+
+def _reply(slot, vals):
+    return {"jsonrpc": "2.0", "id": 1, "result": {"context": {"slot": slot}, "value": vals}}
+
+
+def _solana(replies, keys):
+    """solana_accounts(keys) with post() answering from `replies`, one function of the batch per call."""
+    calls = []
+
+    def post(url, body):
+        calls.append(url)
+        return replies[min(len(calls), len(replies)) - 1](body["params"][0])
+    saved, S.post, S.time.sleep = S.post, post, lambda s: None
+    try:
+        return S.solana_accounts(keys), calls
+    except RuntimeError:
+        return None, calls
+    finally:
+        S.post, S.time.sleep = saved, _sleep
+
+
+_good = lambda slot: lambda b: _reply(slot, [ACC] * len(b))
+_keys = [f"k{i:03}" for i in range(250)]
+_res, _calls = _solana([_good(900), _good(700), _good(800)], _keys)
+check("each Solana account keeps the slot of its own batch",
+      _res and isinstance(_res[1], dict)
+      and [_res[1][k] for k in ("k000", "k099", "k100", "k199", "k200", "k249")] == [900, 900, 700, 700, 800, 800])
+BAD = {"a short reply": lambda b: _reply(5, [ACC] * (len(b) - 1)),
+       "an empty reply": lambda b: _reply(5, []),
+       "a reply that is too long": lambda b: _reply(5, [ACC] * (len(b) + 1)),
+       "an empty object in place of an account": lambda b: _reply(5, [ACC] * (len(b) - 1) + [{}]),
+       "an account with no owner": lambda b: _reply(5, [ACC] * (len(b) - 1) + [{"owner": None}]),
+       "a reply with no slot": lambda b: _reply(None, [ACC] * len(b)),
+       "an RPC error object": lambda b: {"jsonrpc": "2.0", "id": 1, "error": {"code": 429}}}
+for what, bad in BAD.items():
+    _res, _calls = _solana([bad, _good(900)], _keys[:3])
+    check(f"{what} is read again, and nothing of it is kept",
+          _res == ({k: {"owner": TOKEN} for k in _keys[:3]}, {k: 900 for k in _keys[:3]}) and len(_calls) == 2)
+    _res, _calls = _solana([bad], _keys[:3])
+    check(f"{what} every time ends the run, never a verdict", _res is None and len(_calls) == 6)
+_res, _ = _solana([lambda b: _reply(900, [ACC, None, ACC])], _keys[:3])
+check("an explicit null reads as absent", _res and _res[0] == {"k000": {"owner": TOKEN}, "k001": None, "k002": {"owner": TOKEN}})
+_res, _calls = _solana([_good(900)], [])
+check("no keys: no read and no slot", _res == ({}, {}) and _calls == [])
+
+# The same through a whole run: 1,000 Solana options, 250 sellers, so the accounts take three batches.
+_key = lambda s: S.b58encode(hashlib.sha256(s.encode()).digest())
+NOT_MINT = _key("not a mint")
+_list = [{"resource": f"https://h{i}.example/x", "x402Version": 2, "accepts": [
+    {"scheme": "exact", "network": S.SOL_MAINNET, "asset": USDC if i else NOT_MINT, "payTo": _key(f"seller {i % 250}")}]}
+    for i in range(1000)]
+_slots, _absent = {}, set()
+
+
+def _chain(url, body):
+    batch = body["params"][0]
+    slot = 1000 - 10 * len({tuple(b) for b in _slots.values()})     # every batch reads a lower slot than the last
+    for k in batch:
+        _slots[k] = batch
+    if USDC in batch:
+        return _reply(slot, [None if k == NOT_MINT else ACC for k in batch])
+    _absent.update((k, slot) for k in batch[::2])
+    return _reply(slot, [None if i % 2 == 0 else ACC for i in range(len(batch))])
+
+
+with tempfile.TemporaryDirectory() as _tmp:
+    Path(_tmp, "listing.json").write_text(json.dumps(_list), encoding="utf-8")
+    S.post = _chain
+    with contextlib.redirect_stdout(io.StringIO()):
+        S.main(["--listing", str(Path(_tmp, "listing.json")), "--out-dir", _tmp])
+    S.post = _post
+    _out = json.loads(next(Path(_tmp).glob("settlement_*.json")).read_text(encoding="utf-8"))
+    _md = next(Path(_tmp).glob("settlement_*.md")).read_text(encoding="utf-8")
+_got = {(g["evidence"]["associated_token_account"], g["evidence"]["slot"])
+        for g in _out["failing"] if g["reason"] == "no_token_account"}
+check("a whole run writes each missing account with the slot it was really read at",
+      _got == _absent and len({s for _, s in _got}) == 3)
+check("a mint verdict carries the slot of the mint read",
+      [g["evidence"] for g in _out["failing"] if g["reason"] == "asset_not_a_mint"] == [{"slot": 1000}])
+check("the run's lowest slot is still recorded", _out["pins"]["solana_min_slot"] == min(s for _, s in _absent))
+check("the report does not promise a Solana recheck at a past slot",
+      "at the block or slot recorded beside it" not in _md and "Solana reads are always current" in _md)
+
+
+def _recheck(replies):
+    calls = []
+
+    def rpc(url, method, params):
+        calls.append(url)
+        return replies[min(len(calls), len(replies)) - 1](params[0])
+    saved, R.rpc, R.time.sleep = R.rpc, rpc, lambda s: None
+    try:
+        return R.solana_absent(_keys[:3]), len(calls)
+    except (SystemExit, KeyError):
+        return None, len(calls)
+    finally:
+        R.rpc, R.time.sleep = saved, _sleep
+
+
+for what in ("a short reply", "an empty reply", "an empty object in place of an account"):
+    check(f"recheck: {what} is read again", _recheck([BAD[what], _good(900)]) == ({k: (True, 900) for k in _keys[:3]}, 2))
+    check(f"recheck: {what} every time stops it", _recheck([BAD[what]]) == (None, 6))
+
 # The verdict cache: same key must mean same verdict. "0X" fails HEX20 and "0x" passes it.
 _PAY = "0x4f71b54bda02913833589fcd6edb6e08f4c7c32d"
 _o = lambda pay: {"scheme": "exact", "asset": BASE_USDC, "payTo": pay, "extra": {"name": "USD Coin", "version": "2"}}

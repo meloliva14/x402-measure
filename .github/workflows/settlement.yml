@@ -1,7 +1,8 @@
 # Daily settlement census: can a payment built from each CDP Bazaar listing actually reach the seller?
 #
 # Reads the Bazaar listing and public chain state only. No key, no signature, no payment. Each
-# failing verdict carries the block or Solana slot it was read at, so anyone can recheck it.
+# failing verdict read from the chain carries its block or Solana slot. An EVM one can be rechecked at
+# that block; a Solana one only against current state, which is all a public Solana RPC serves.
 # Two schedules at odd minutes, because GitHub can delay or drop a scheduled run (see snapshot.yml);
 # the second is a no-op once the day's file exists. A day's file is never overwritten.
 name: settlement
@@ -71,7 +72,7 @@ jobs:
           git config user.name  "verity-index[bot]"
           git config user.email "veritylayer@gmail.com"
           git add settlement/
-          git commit -m "Settlement census $(date -u +%F)" -m "Recorded automatically by settlement.py. Every failing verdict carries the block or slot it was read at."
+          git commit -m "Settlement census $(date -u +%F)" -m "Recorded automatically by settlement.py. Every failing verdict read from the chain carries the block or slot it was read at."
           for i in 1 2 3; do
             git pull --rebase --quiet && git push --quiet && exit 0
             echo "push attempt $i failed, retrying"
