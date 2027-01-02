@@ -47,7 +47,7 @@ SNAPSHOTS = os.path.join(HERE, "snapshots")
 def load_series() -> dict[str, dict[str, str]]:
     """{date: {host: verdict}} for every snapshot that carries an observation."""
     series = {}
-    for path in sorted(glob.glob(os.path.join(SNAPSHOTS, "2026-*"))):
+    for path in sorted(glob.glob(os.path.join(SNAPSHOTS, "20*"))):
         obs = os.path.join(path, "observation.json")
         if not os.path.isfile(obs):
             continue

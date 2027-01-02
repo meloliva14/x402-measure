@@ -685,8 +685,11 @@ def build(date: str) -> tuple[dict, bytes | None]:
 
 
 def canonical(obj: dict) -> bytes:
+    # backslashreplace only ever touches a lone surrogate, which UTF-8 cannot carry and JSON writes
+    # as \ud800. A host can put one in its network name, and without this that one host would crash
+    # the save and lose the day.
     return json.dumps(obj, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False).encode("utf-8")
+                      ensure_ascii=False).encode("utf-8", "backslashreplace")
 
 
 def main(argv=None) -> int:

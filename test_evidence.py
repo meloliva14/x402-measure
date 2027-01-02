@@ -43,6 +43,8 @@ HOSTS = {
                 "BLOCKED", "valid"),
     "v1-body": ([(402, {}, ch({"network": "base", "maxAmountRequired": "1"}))], "V1", "missing"),
     "solana": ([(402, {}, ch({"network": "solana:x", "maxTimeoutSeconds": 60}))], "NON_EVM", "valid"),
+    # UTF-8 cannot carry this character; it must not crash the save.
+    "broken-char": ([(402, {}, b'{"accepts":[{"network":"\\ud800"}]}')], "UNKNOWN_NETWORK", "missing"),
     "unreadable": ([(402, {}, b"<html>")], "UNPARSEABLE", "no_entry"),
     "post": ([(200, {}, b"free"), (402, {}, ch(NO_EXTRA))], "BLOCKED", "valid"),
     "retried": ([TimeoutError(), (402, {}, ch(NO_EXTRA))], "BLOCKED", "valid"),
