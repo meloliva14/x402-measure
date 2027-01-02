@@ -63,7 +63,15 @@ def check(day: Path) -> bool:
               f"file carries {n}")
         return False
 
-    print(f"  {day.name}  OK   {n} hosts, {len(payload):,} bytes, {meta['key_id']}")
+    # From schema /4 the signed manifest names the sha256 of the raw responses kept beside it.
+    want, ev = m.get("raw_evidence", {}).get("sha256"), day / "evidence.json.gz"
+    have = hashlib.sha256(ev.read_bytes()).hexdigest() if ev.exists() else None
+    if want != have:
+        print(f"  {day.name}  EVIDENCE MISMATCH — the manifest signs {want}, the file is {have}")
+        return False
+
+    print(f"  {day.name}  OK   {n} hosts, {len(payload):,} bytes, {meta['key_id']}"
+          + (", evidence matches" if want else ""))
     return True
 
 

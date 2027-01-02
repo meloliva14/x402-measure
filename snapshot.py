@@ -22,18 +22,23 @@ one rotation silently invalidates every historical snapshot. Different lifetime,
 
     python snapshot.py            # today, UTC
     python snapshot.py --date 2026-08-08
+    python snapshot.py --replay 2027-01-04   # re-derive a day's verdicts from its kept bytes, offline
 """
 import argparse
+import base64
+import gzip
 import hashlib
 import json
 import os
 import ssl
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -59,7 +64,13 @@ PUBKEY = HERE / "index-pubkey.json"           # committed; how a stranger verifi
 # produce a challenge, plus one retry on transport failure, so it is one to three requests, and it
 # runs in one window a day. Neither fact was recorded per row, so the true draw count behind any
 # historical verdict is unknowable. From this version it is written down.
-SCHEMA = "verity-index-observation/3"
+# Bumped to /4 on 2027-01-02. Every row whose final answer was HTTP 402 gains `max_timeout`, and the
+# manifest gains `max_timeout` (the day's counts) and `raw_evidence` (the sha256 of a second file,
+# evidence.json.gz, holding the responses behind every 402 that did not read OK). Additive: no
+# verdict or note changes, and every file already published stays byte-identical. WHY IT WAS NEEDED:
+# a host marked unreadable could only be told what this repo concluded, never shown the bytes the
+# conclusion came from, and nobody else could re-derive it.
+SCHEMA = "verity-index-observation/4"
 RAIL = "x402"
 WORKERS = 14
 
@@ -67,6 +78,22 @@ WORKERS = 14
 # and unstated population. Publishing one as if it were the series would silently corrupt every
 # comparison made against it later. Abort instead.
 MIN_ANSWER_RATE = 0.80
+
+# --- raw evidence bounds ------------------------------------------------------------------
+# SECONDARY, like the signed-manifest sweep below: every failure here degrades to a recorded
+# status and can never cost the day.
+#
+# The caps exist because a host chooses how much it sends. GitHub refuses a file over 100 MB, so
+# without a total cap a handful of hosts could block the commit and put a hole in the series.
+# Compressed because that is a fraction of the size, and because GitHub's push protection reads
+# plain text: a host that serves something shaped like an access token would otherwise be able to
+# block the commit too.
+EVIDENCE_FILE = "evidence.json.gz"
+EVIDENCE_SCHEMA = "verity-index-evidence/1"
+BODY_CAP = 64 * 1024                  # bytes kept of one body
+HEADERS_CAP = 64 * 1024               # characters kept of one response's headers
+EVIDENCE_CAP = 8 * 1024 * 1024        # all entries together, before compression
+COOKIE_HEADERS = ("set-cookie", "set-cookie2")
 
 # --- signed-manifest census bounds ------------------------------------------------------
 # This sweep is SECONDARY. The observation is the asset and it must never be lost to a probe
@@ -347,13 +374,192 @@ def observe(t: dict) -> dict:
             "v1": v1, "v1_notes": v1_notes, "probe": probe}
 
 
-def build(date: str) -> dict:
+# --- raw evidence ------------------------------------------------------------------------
+#
+# preflight.py is the published method and its sha256 is the series' method_sha256, so it is not
+# touched. Its fetch() is wrapped for the length of the sweep and the last response each thread saw
+# is kept. That is always the response the verdict came from: decide() reads the last fetch, and a
+# fetch that raises clears what came before it.
+
+_seen = threading.local()
+
+
+@contextmanager
+def capturing():
+    """Keep the last response each thread fetched, for the length of the sweep only."""
+    real = preflight.fetch
+
+    def fetch(url, method):
+        _seen.response = None
+        _seen.response = real(url, method)
+        return _seen.response
+
+    preflight.fetch = fetch
+    try:
+        yield
+    finally:
+        preflight.fetch = real
+
+
+def read_max_timeout(headers: dict, body: bytes) -> dict:
+    """accepts[0].maxTimeoutSeconds, from the same challenge and the same entry decide() reads.
+
+    valid    a positive whole number
+    invalid  present and anything else, strings such as "300" included
+    missing  absent or null
+    no_entry there is no accepts[0] object to read it from
+
+    WHY WHOLE AND POSITIVE. The v2 spec makes the field a required number. The reference client adds
+    it to the clock and hands the sum to BigInt: absent or fractional throws, a string is glued on
+    instead of added, and zero or less has expired before it is signed.
+    """
+    hdr, bod = preflight.parse_challenge(headers, body)
+    ch = hdr if isinstance(hdr, dict) else bod
+    accepts = ch.get("accepts") if isinstance(ch, dict) else None
+    if not isinstance(accepts, list) or not accepts or not isinstance(accepts[0], dict):
+        return {"state": "no_entry"}
+    v = accepts[0].get("maxTimeoutSeconds")
+    if v is None:
+        return {"state": "missing"}
+    # 300.0 and 300 are the same number to a JavaScript client, so they are the same here.
+    whole = (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and v.is_integer())
+    return {"state": "valid" if whole and v > 0 else "invalid", "served": json.dumps(v)[:40]}
+
+
+def evidence_entry(host: str, headers: dict, body: bytes) -> dict:
+    """One response as preflight.fetch() returned it, minus cookies, within the caps."""
+    removed = sorted(k for k in headers if k.lower() in COOKIE_HEADERS)
+    kept = {str(k): str(v) for k, v in headers.items() if k not in removed}
+    if sum(len(k) + len(v) for k, v in kept.items()) > HEADERS_CAP:
+        removed = sorted(k for k in headers if k.lower() != "payment-required")
+        kept = {k: v for k, v in kept.items() if k not in removed}
+    return {"host": host, "status": 402, "headers": kept, "headers_removed": removed,
+            "body_base64": base64.b64encode(body[:BODY_CAP]).decode("ascii"),
+            "body_bytes": len(body), "body_sha256": hashlib.sha256(body).hexdigest(),
+            "complete": len(body) <= BODY_CAP}
+
+
+def observe_kept(t: dict) -> tuple[dict, dict | None]:
+    """observe(), plus what the response behind it adds: the timeout on every 402 row, and an
+    evidence entry for every 402 that did not read OK."""
+    _seen.response = None
+    row = observe(t)
+    response, _seen.response = _seen.response, None
+    if response is None or response[0] != 402:
+        return row, None
+    _, headers, body = response
+    try:
+        row["max_timeout"] = read_max_timeout(headers, body)
+    except Exception as e:  # noqa: BLE001
+        row["max_timeout"] = {"state": "error", "note": type(e).__name__}
+    if row["verdict"] == "OK":
+        return row, None
+    try:
+        return row, evidence_entry(t["host"], headers, body)
+    except Exception as e:  # noqa: BLE001
+        return row, {"host": t["host"], "complete": False, "error": type(e).__name__}
+
+
+def pack_evidence(date: str, entries: list[dict]) -> bytes:
+    """The evidence file's exact bytes. Past the total cap an entry keeps its hash and length and
+    loses its bytes, and says so."""
+    kept, size = [], 0
+    for e in sorted(entries, key=lambda e: e["host"]):
+        n = len(json.dumps(e))
+        if size + n > EVIDENCE_CAP:
+            e = {k: v for k, v in e.items() if k not in ("headers", "headers_removed", "body_base64")}
+            e.update(complete=False, error="over the day's size cap")
+        else:
+            size += n
+        kept.append(e)
+    doc = {"schema": EVIDENCE_SCHEMA, "date": date, "entries": kept}
+    return gzip.compress(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("ascii"),
+                         mtime=0)
+
+
+def replay(packed: bytes, rows: list[dict]) -> dict:
+    """Re-derive the verdict of every complete entry from the kept bytes alone. No network."""
+    by_host = {r["host"]: r for r in rows}
+    entries = json.loads(gzip.decompress(packed))["entries"]
+    incomplete, mismatched = [], []
+    for e in entries:
+        if not e["complete"]:
+            incomplete.append(e["host"])
+            continue
+        headers, body, row = e["headers"], base64.b64decode(e["body_base64"]), by_host.get(e["host"])
+        try:
+            verdict, notes, _ = preflight.decide(402, headers, body)
+            v1, v1_notes = preflight.v1_verdict(body)
+        except Exception as x:  # noqa: BLE001
+            # The shape _probe() records when the same exception is raised during the sweep.
+            notes = v1_notes = [f"{type(x).__name__} during classify"]
+            verdict, v1 = "UNREACHABLE", "V1_NO_BODY"
+        # A retried row carries one extra note in front, about the retry and not the response.
+        if row is None or (verdict, notes, v1, v1_notes, read_max_timeout(headers, body)) != (
+                row["verdict"], row["notes"][1 if row.get("retried") else 0:],
+                row["v1"], row["v1_notes"], row.get("max_timeout")):
+            mismatched.append(e["host"])
+    return {"entries": len(entries), "matched": len(entries) - len(incomplete) - len(mismatched),
+            "mismatched": mismatched, "incomplete": incomplete}
+
+
+def raw_evidence(date: str, rows: list[dict], entries: list[dict], where: dict) -> tuple[dict, bytes | None]:
+    """(what the signed manifest says about the evidence file, the file's bytes or None)."""
+    base = {"rule": ("the response behind every row whose final answer was HTTP 402 and whose verdict "
+                     "is not OK, as the checker received it, without cookies"),
+            "replay_with": "python snapshot.py --replay " + date}
+    # A server can repeat the caller's address back in its answer. From the hosted runner that is
+    # GitHub's address; from anywhere else it could be a person's, which vantage() promises never
+    # to publish.
+    if where.get("class") != "ci-runner":
+        return {**base, "status": "skipped", "note": "kept only from the hosted runner"}, None
+    try:
+        packed = pack_evidence(date, entries)
+    except Exception as e:  # noqa: BLE001
+        return {**base, "status": "error", "note": f"{type(e).__name__} packing the evidence"}, None
+    base.update(file=EVIDENCE_FILE, sha256=hashlib.sha256(packed).hexdigest(), bytes=len(packed))
+    try:
+        result = replay(packed, rows)
+        return {**base, "status": "mismatch" if result["mismatched"] else "ok", **result}, packed
+    except Exception as e:  # noqa: BLE001
+        # The bytes cannot be collected again, so they are kept even when checking them failed.
+        return {**base, "status": "error", "note": f"{type(e).__name__} replaying the evidence"}, packed
+
+
+def replay_day(date: str | None) -> int:
+    """Re-derive a recorded day's verdicts from its evidence file. Reads disk only."""
+    day = SNAPSHOTS / date if date else max(p.parent for p in SNAPSHOTS.glob("*/observation.json"))
+    doc = json.loads((day / "observation.json").read_bytes())
+    said = doc["manifest"].get("raw_evidence")
+    if said is None:
+        print(f"  {day.name}  recorded before raw evidence was kept (it starts with schema /4)")
+        return 0
+    if "sha256" not in said:
+        print(f"  {day.name}  NO EVIDENCE: {said['status']}, {said.get('note')}")
+        return 1
+    if doc["manifest"]["method_sha256"] != hashlib.sha256((HERE / "preflight.py").read_bytes()).hexdigest():
+        print(f"  {day.name}  NOT CHECKED: preflight.py has changed since that day. Check out the "
+              "commit that recorded it and run this again.")
+        return 1
+    packed = (day / EVIDENCE_FILE).read_bytes()
+    if hashlib.sha256(packed).hexdigest() != said["sha256"]:
+        print(f"  {day.name}  HASH MISMATCH: {EVIDENCE_FILE} is not the file the manifest names")
+        return 1
+    r = replay(packed, doc["observations"])
+    print(f"  {day.name}  {r['matched']} of {r['entries']} re-derived from the kept bytes, "
+          f"{len(r['incomplete'])} too large to re-derive, {len(r['mismatched'])} different"
+          + "".join(f"\n    {h}" for h in r["mismatched"]))
+    return 1 if r["mismatched"] else 0
+
+
+def build(date: str) -> tuple[dict, bytes | None]:
+    """(the observation, the evidence file's bytes or None when none was kept)."""
     tg, tmeta = targets()
     print(f"  probing {len(tg)} hosts (one unauthenticated request each, nothing paid)\n")
     started = datetime.now(timezone.utc)
     t0 = time.time()
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        rows = list(ex.map(observe, tg))
+    with capturing(), ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        rows, kept = zip(*ex.map(observe_kept, tg))
     ended = datetime.now(timezone.utc)
 
     counts = Counter(r["verdict"] for r in rows)
@@ -370,11 +576,16 @@ def build(date: str) -> dict:
     # fifteen minutes probing anybody, and a census attached to a run that was never written
     # would be measuring nothing.
     signed = signed_manifest_census()
+    where = vantage()
+    said, packed = raw_evidence(date, rows, [e for e in kept if e], where)
+    print(f"  raw evidence: {said['status']}, {said.get('entries', 0)} responses, "
+          f"{said.get('matched', 0)} re-derived, {said.get('bytes', 0):,} bytes")
+    timeouts = Counter(r["max_timeout"]["state"] for r in rows if "max_timeout" in r)
 
     harvest = json.loads((HERE / "harvest_meta.json").read_text(encoding="utf-8")) \
         if (HERE / "harvest_meta.json").exists() else {}
 
-    return {
+    doc = {
         "schema": SCHEMA,
         "rail": RAIL,
         "date": date,
@@ -392,7 +603,16 @@ def build(date: str) -> dict:
             # loudly rather than agree because both flattened the same distinction.
             "verdict_vocabulary": dict(sorted(preflight.VERDICT_NOTE.items())),
             "signed_manifests": signed,
-            "vantage": vantage(),
+            "raw_evidence": said,
+            "max_timeout": {
+                "definition": ("accepts[0].maxTimeoutSeconds on every row whose final answer was HTTP "
+                               "402. valid: a positive whole number. invalid: present and anything "
+                               "else. missing: absent or null. no_entry: no accepts[0] to read. It "
+                               "does not change the verdict."),
+                "rows": sum(timeouts.values()),
+                "states": dict(timeouts.most_common()),
+            },
+            "vantage": where,
             "sweep_started_utc": started.isoformat(),
             "sweep_ended_utc": ended.isoformat(),
             "method": ("preflight.classify_both(url) — one to three unauthenticated requests per "
@@ -452,10 +672,16 @@ def build(date: str) -> dict:
                 "population (manifest_hosts.json), not over the target list above. Read its counts "
                 "against its own population field and never against hosts_observed. Its status "
                 "field says whether that day's run is quotable at all.",
+                "Raw responses are kept only for a 402 that did not read OK, from schema /4 on. For "
+                "every other row the verdict, the notes and the probe trace are all there is. Repeated "
+                "headers are kept once, because the checker reads them once. A response over the size "
+                "cap keeps its full length and sha256 but cannot be re-derived, and "
+                "manifest.raw_evidence lists it under incomplete.",
             ],
         },
         "observations": sorted(rows, key=lambda r: r["host"]),
     }
+    return doc, packed
 
 
 def canonical(obj: dict) -> bytes:
@@ -470,7 +696,12 @@ def main(argv=None) -> int:
                     help="exit 0 instead of erroring when the date is already recorded. For the "
                          "scheduler, which fires several times a day on purpose so that one "
                          "delayed or dropped run cannot put a hole in the series.")
+    ap.add_argument("--replay", nargs="?", const="", metavar="DATE",
+                    help="offline: re-derive a recorded day's verdicts from its kept responses "
+                         "(the newest day when no date is given)")
     a = ap.parse_args(argv)
+    if a.replay is not None:
+        return replay_day(a.replay)
 
     out = SNAPSHOTS / a.date
     if (out / "observation.json").exists():
@@ -481,11 +712,19 @@ def main(argv=None) -> int:
 
     priv, pub_hex, key_id = load_or_create_key()
 
-    doc = build(a.date)
+    doc, packed = build(a.date)
+    out.mkdir(parents=True, exist_ok=True)
+    if packed is not None:
+        # Written first: the signed observation must never name a file that is not there.
+        try:
+            (out / EVIDENCE_FILE).write_bytes(packed)
+        except OSError as e:
+            (out / EVIDENCE_FILE).unlink(missing_ok=True)      # never leave half a file behind
+            doc["manifest"]["raw_evidence"] = {"status": "error",
+                                               "note": f"{type(e).__name__} writing {EVIDENCE_FILE}"}
     payload = canonical(doc)
     sig = priv.sign(payload).hex()
 
-    out.mkdir(parents=True, exist_ok=True)
     (out / "observation.json").write_bytes(payload)
     # write_bytes, never write_text. On Windows write_text translates newlines, so this file's
     # hash would depend on which OS produced it. Third parties digest these exact bytes and an

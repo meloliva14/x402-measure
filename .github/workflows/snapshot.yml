@@ -126,3 +126,11 @@ jobs:
           echo "::error::verify: ${{ steps.verify.outcome }}, digests: ${{ steps.digests.outcome }}."
           echo "::error::Today's observation was committed; no digest was published for a failed verify."
           exit 1
+
+      # Last on purpose: the day is already committed, so this can only turn the run red and send an
+      # email. It re-derives the newest day's verdicts from the responses kept beside it.
+      - name: Check the kept responses
+        shell: bash
+        run: |
+          python test_evidence.py
+          python snapshot.py --replay | tee -a "$GITHUB_STEP_SUMMARY"

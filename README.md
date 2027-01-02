@@ -143,6 +143,7 @@ python rpc.py 0xYourPayToAddress 30
 # The daily signed archive
 python snapshot.py           # record + sign today        -> snapshots/<date>/
 python verify_snapshot.py --all   # verify every day and the continuity of the series
+python snapshot.py --replay <date>   # offline: re-derive a day's verdicts from its kept responses
 python digests.py            # publish per-file and per-day digests for external anchoring
 python signed_manifest.py    # does a host's signed manifest verify, and over which bytes?
 ```
@@ -211,6 +212,11 @@ testnet produces signatures that fail verification with no useful error.
   fixed-time sample, not a uniform draw over the day. Each day's manifest records
   sweep_started_utc and sweep_ended_utc, and from schema /3 every row records which verb
   answered, how many requests it took, and when.
+- **The responses behind an unreadable 402 are kept.** From schema /4, each day carries
+  `evidence.json.gz`: the headers (without cookies) and the body of every 402 that did not read
+  `OK`, so a verdict can be re-derived instead of trusted. Its sha256 is inside the signed
+  observation. `OK` rows keep no bytes. Every 402 row also says whether `accepts[0]` carries a
+  usable `maxTimeoutSeconds`; that is a separate column and changes no verdict.
 - **An HTTP 429 is recorded `RATE_LIMITED`, never "not payment-gated."** A rate-limit response
   is a fact about the conversation, not about whether the endpoint sells anything, and from
   2026-09-13 a 429 on the GET also stops the POST fallback rather than asking a complaining
