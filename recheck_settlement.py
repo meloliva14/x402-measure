@@ -7,8 +7,11 @@ failure still holds:
                             from the recorded listed value
   token_lacks_eip3009       authorizationState() still reverts
   no_token_account          the recorded associated token account still does not exist
+  asset_not_a_mint          the asset account still does not exist or is not owned by a token program
   permit2_not_deployed      the recorded addresses still have no code
-  payto_zero_address / domain_fields_missing   need no chain read; restated from the listing
+  asset_not_a_contract      the asset address still has no code
+  payto_blacklisted         isBlacklisted(payTo) is still true
+  malformed or zero addresses, payTo is the token, domain_fields_missing   need no chain read; restated from the listing
 EVM reads use the block recorded in the file when the RPC still serves it, else the latest block,
 and the output says which. Solana reads are at the current slot, never the recorded one, because public
 Solana RPCs don't serve past state: an account opened after the census ran shows as CHANGED.
@@ -23,6 +26,8 @@ import urllib.request
 UA = {"user-agent": "verity-measure/1.0 (+https://github.com/meloliva14/x402-measure)",
       "content-type": "application/json"}
 SOLANA = "https://api.mainnet-beta.solana.com"
+TOKEN_PROGRAMS = {"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"}
+FROM_LISTING = {"payto_malformed", "asset_malformed", "payto_zero_address", "payto_is_the_token", "domain_fields_missing"}
 
 
 def rpc(url, method, params):
@@ -48,8 +53,8 @@ def at_block(urls, method, params_without_block, block):
     return None, None
 
 
-def solana_absent(keys):
-    """address -> (exists, slot), in batches of 100, backing off when the public endpoint rate-limits."""
+def solana_owners(keys):
+    """address -> (owning program or None when absent, slot), in batches of 100, backing off when the public endpoint rate-limits."""
     out = {}
     for i in range(0, len(keys), 100):
         batch = keys[i:i + 100]
@@ -62,7 +67,7 @@ def solana_absent(keys):
                 if len(vals) != len(batch) or not all(v is None or v["owner"] for v in vals):
                     raise ValueError("incomplete getMultipleAccounts reply")
                 for k, v in zip(batch, vals):
-                    out[k] = (v is not None, slot)
+                    out[k] = (v and v["owner"], slot)
                 break
             except Exception:  # noqa: BLE001
                 time.sleep(3 * (attempt + 1))
@@ -74,8 +79,9 @@ def solana_absent(keys):
 def main(path):
     F = json.load(open(path, encoding="utf-8"))
     pins = F["pins"]["evm"]
-    sol = solana_absent(sorted({g["evidence"]["associated_token_account"] for g in F["failing"]
-                                if g["reason"] == "no_token_account"}))
+    sol = solana_owners(sorted({g["evidence"]["associated_token_account"] for g in F["failing"]
+                                if g["reason"] == "no_token_account"}
+                               | {g["asset"] for g in F["failing"] if g["reason"] == "asset_not_a_mint"}))
     held = changed = 0
     for g in F["failing"]:
         reason, net, ev = g["reason"], g["network"], g["evidence"]
@@ -93,17 +99,28 @@ def main(path):
                                                           or out["error"].get("code") == 3)
             note = f"authorizationState() reverted at {where} block" if ok else "did not revert"
         elif reason == "no_token_account":
-            exists, slot = sol[ev["associated_token_account"]]
-            ok = not exists
+            owner, slot = sol[ev["associated_token_account"]]
+            ok = owner is None
             note = f"account still absent at slot {slot}" if ok else "account now exists"
-        elif reason == "permit2_not_deployed":
+        elif reason == "asset_not_a_mint":
+            owner, slot = sol[g["asset"]]
+            ok = owner not in TOKEN_PROGRAMS
+            note = f"still not a token mint at slot {slot}" if ok else "asset is now owned by a token program"
+        elif reason == "payto_blacklisted":
+            data = "0xfe575a87" + g["payTo"][2:].lower().rjust(64, "0")
+            out, where = at_block(pins[cid]["rpcs"], "eth_call", [{"to": g["asset"], "data": data}], ev["block"])
+            ok = out is not None and out.get("result", "")[2:].lstrip("0") == "1"
+            note = f"isBlacklisted(payTo) read at {where} block"
+        elif reason in ("permit2_not_deployed", "asset_not_a_contract"):
             ok = True
-            for addr in ev["no_code_at"]:
+            for addr in ev.get("no_code_at", [g["asset"]]):
                 out, where = at_block(pins[cid]["rpcs"], "eth_getCode", [addr], ev["block"])
                 ok &= out is not None and out.get("result") in ("0x", "0x0")
-            note = "still no code"
-        else:
+            note = "still no code" if ok else "could not confirm there is still no code"
+        elif reason in FROM_LISTING:
             ok, note = True, "from the listing itself"
+        else:
+            ok, note = False, "this script does not know how to recheck this reason"
         held += ok
         changed += not ok
         print(("HOLDS   " if ok else "CHANGED ") + f"{g['host']} {net} {reason} ({g['options']} options): {note}")

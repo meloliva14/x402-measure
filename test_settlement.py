@@ -264,7 +264,7 @@ def _recheck(replies):
         return replies[min(len(calls), len(replies)) - 1](params[0])
     saved, R.rpc, R.time.sleep = R.rpc, rpc, lambda s: None
     try:
-        return R.solana_absent(_keys[:3]), len(calls)
+        return R.solana_owners(_keys[:3]), len(calls)
     except (SystemExit, KeyError):
         return None, len(calls)
     finally:
@@ -272,8 +272,37 @@ def _recheck(replies):
 
 
 for what in ("a short reply", "an empty reply", "an empty object in place of an account"):
-    check(f"recheck: {what} is read again", _recheck([BAD[what], _good(900)]) == ({k: (True, 900) for k in _keys[:3]}, 2))
+    check(f"recheck: {what} is read again", _recheck([BAD[what], _good(900)]) == ({k: (TOKEN, 900) for k in _keys[:3]}, 2))
     check(f"recheck: {what} every time stops it", _recheck([BAD[what]]) == (None, 6))
+
+
+
+def _holds(reason, answer, network="eip155:8453", **ev):
+    """What recheck_settlement.main says about one failing group when the chain answers `answer`."""
+    F = {"pins": {"evm": {"8453": {"rpcs": ["x"]}}}, "failing": [
+        {"host": "h", "network": network, "asset": BASE_USDC if network != S.SOL_MAINNET else USDC, "payTo": PAY,
+         "reason": reason, "options": 1, "evidence": {"block": 100, **ev}}]}
+    saved, R.rpc = R.rpc, lambda url, method, params: answer
+    try:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as said:
+            Path(tmp, "f.json").write_text(json.dumps(F), encoding="utf-8")
+            R.main(str(Path(tmp, "f.json")))
+        return said.getvalue().startswith("HOLDS")
+    finally:
+        R.rpc = saved
+
+
+_word = lambda x: {"result": "0x" + "0" * 63 + x}
+for reason, same, moved, net in (
+        ("asset_not_a_mint", _reply(9, [None]), _reply(9, [ACC]), S.SOL_MAINNET),
+        ("asset_not_a_mint", _reply(9, [{"owner": "1" * 32}]), _reply(9, [ACC]), S.SOL_MAINNET),
+        ("asset_not_a_contract", {"result": "0x"}, {"result": "0x6001"}, "eip155:8453"),
+        ("payto_blacklisted", _word("1"), _word("0"), "eip155:8453")):
+    check(f"recheck: {reason} is read from the chain, not assumed",
+          _holds(reason, same, net) and not _holds(reason, moved, net))
+check("recheck: an unanswered blacklist read does not hold", not _holds("payto_blacklisted", {"error": {"code": 429}}))
+check("recheck: every reason settlement.py can give is known to the recheck",
+      all(f'"{r}"' in Path(R.__file__).read_text(encoding="utf-8") for r in S.REASONS_UNRECEIVABLE))
 
 # The verdict cache: same key must mean same verdict. "0X" fails HEX20 and "0x" passes it.
 _PAY = "0x4f71b54bda02913833589fcd6edb6e08f4c7c32d"
